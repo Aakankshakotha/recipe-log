@@ -47,6 +47,18 @@ function loadSaved(): Saved {
   }
 }
 
+// A missing photo file is normal (the other device has not uploaded it yet); a missing bucket is not
+const isNotFound = (e: { message?: string; statusCode?: string | number }) => {
+  const text = `${e.message ?? ''} ${e.statusCode ?? ''}`
+  return !/bucket/i.test(text) && /not found|404/i.test(text)
+}
+
+function photoProblem(e: { message?: string }) {
+  return /bucket not found/i.test(e.message ?? '')
+    ? 'The photos bucket is missing in Supabase. Run the storage part of supabase/schema.sql.'
+    : `Photos: ${e.message ?? 'could not sync'}`
+}
+
 const PUSH_DELAY = 800
 const POLL_MS = 30_000
 const CHUNK = 200
@@ -75,22 +87,29 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
       const blob = await getImage(id)
       if (!blob) continue
       const { error } = await client.storage.from('photos').upload(`${ownerId}/${id}`, blob, { upsert: true, contentType: blob.type })
-      if (error) throw error
+      if (error) throw new Error(photoProblem(error))
       saved.current.uploaded.push(id)
       persist()
     }
   }
 
-  async function downloadPhotos(ownerId: string) {
+  /** Fetches photos this device is missing. `ids` defaults to the photos in the current data. */
+  async function downloadPhotos(ownerId: string, ids: string[] = photoIds(dataRef.current)) {
     const client = await getClient()
-    for (const id of photoIds(dataRef.current)) {
+    let problem: string | null = null
+    for (const id of ids) {
       if (await getImage(id)) continue
       const { data: blob, error } = await client.storage.from('photos').download(`${ownerId}/${id}`)
-      if (error || !blob) continue // not uploaded yet from the other device
+      if (error || !blob) {
+        // Not uploaded yet from the other device is normal; anything else is worth showing
+        if (error && !isNotFound(error)) problem ??= photoProblem(error)
+        continue
+      }
       await saveImage(blob, id)
       if (!saved.current.uploaded.includes(id)) saved.current.uploaded.push(id)
     }
     persist()
+    if (problem) throw new Error(problem)
   }
 
   async function push(ownerId: string) {
@@ -109,10 +128,13 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
       persist()
     }
     await uploadPhotos(ownerId)
+    // Photos for recipes that arrived a moment ago
+    await downloadPhotos(ownerId)
   }
 
   async function pull(ownerId: string) {
     const client = await getClient()
+    let incoming: string[] = []
     for (;;) {
       let query = client.from('records').select('collection,id,data,deleted,updated_at').order('updated_at').limit(1000)
       if (saved.current.cursor) query = query.gt('updated_at', saved.current.cursor)
@@ -124,9 +146,11 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
       saved.current.cursor = rows[rows.length - 1].updated_at as string
       persist()
       applyRemoteData((d) => normalize(applyRemote(d, rows as RemoteRow[]).data))
+      // `dataRef` only catches up after the next render, so look at what was just received
+      incoming = photoIds(normalize(applyRemote(dataRef.current, rows as RemoteRow[]).data))
       if (rows.length < 1000) break
     }
-    await downloadPhotos(ownerId)
+    await downloadPhotos(ownerId, [...new Set([...incoming, ...photoIds(dataRef.current)])])
   }
 
   /** Runs sync steps one at a time and reports progress. */
