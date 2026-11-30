@@ -22,18 +22,20 @@ Built with React + TypeScript + Vite. There's no server: everything is stored in
 
 **Settings**: family members and foods they avoid (group words like *nuts, dairy, gluten, non-veg* work), the AI key, light/dark theme, and backup/restore (a JSON file that includes photos).
 
-## Sharing one recipe book across phones and laptops (optional)
+## Keeping your recipes on all your devices (optional)
 
-By default everything stays on the device. To share it with someone else, or keep your own phone and laptop in step, connect a free [Supabase](https://supabase.com) project. Everyone uses **one shared login**.
+By default everything stays on the device. To keep one recipe book on your phone and laptop, or to let other people have their own, connect a free [Supabase](https://supabase.com) project. Each person creates an account in the app and gets a **separate, private** recipe book. Two people can also share one book by signing in with the same login.
 
 1. Create a Supabase project (free tier).
 2. **SQL Editor** → New query → paste `supabase/schema.sql` → Run. This creates a private table and a private photo bucket.
-3. **Authentication → Users → Add user** → create the shared email and password (tick *Auto Confirm*). Then **Authentication → Sign In / Providers**, and turn **off** "Allow new users to sign up" so nobody else can create a login.
-4. **Project Settings → API**: copy the *Project URL* and the *anon public* key.
+3. **Authentication → Sign In / Providers**: make sure **Allow new users to sign up** is **on**. Under **Email**, switch **Confirm email** off unless you have set up your own email sender (Supabase's built-in one only emails your own team and is heavily rate-limited).
+4. **Project Settings → API**: copy the *Project URL* and the *publishable* (or *anon*) key.
 5. For the deployed site, add them as repository **variables** named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions → Variables), then re-run the deploy. To try it locally, copy `.env.example` to `.env.local`.
-6. On each device open **Settings → Sync between devices** and sign in.
+6. On each device open **Settings → Sync between devices** and sign in or create an account.
 
-How it behaves: changes are sent a moment after you make them and picked up when you reopen the app (and every 30 seconds while it's open). Each recipe and cook syncs separately, and if two devices edit the same item the last edit wins. Anything already on a device is merged in when it first signs in. The theme and the AI key stay local. Restoring a backup replaces your data, and with sync on that replacement is shared too.
+How it behaves: changes are sent a moment after you make them and picked up when you reopen the app (and every 30 seconds while it's open). Each recipe and cook syncs separately, and if two devices edit the same item the last edit wins. Anything already on a device is added to the account when it first signs in. If you sign in with a *different* account on a device that already has recipes, you're asked whether to add them. The theme and the AI key stay local. Restoring a backup replaces your data, and with sync on that replacement is shared too.
+
+There is no password reset yet: it needs your own email sender. Until then, a forgotten password means the cloud copy can't be reached, though recipes already on a device stay there and can be saved with **Download backup**.
 
 ## Run it
 

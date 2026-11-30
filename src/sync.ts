@@ -17,6 +17,8 @@ export interface SyncState {
 export interface Sync {
   state: SyncState
   signIn: (email: string, password: string) => Promise<string | null>
+  /** Creates an account. Resolves with an error message, or a notice when the email must be confirmed first. */
+  signUp: (email: string, password: string) => Promise<{ error: string | null; notice: string | null }>
   signOut: () => Promise<void>
   syncNow: () => void
 }
@@ -227,15 +229,40 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run])
 
+  /** Starts syncing, unless this phone holds another account's recipes and the user would rather not mix them. */
+  const adopt = useCallback(
+    async (ownerId: string, email: string): Promise<string | null> => {
+      const hasOther = saved.current.owner && saved.current.owner !== ownerId && dataRef.current.recipes.length > 0
+      if (hasOther && !confirm(`This device already has recipes from another account. Add them to ${email} too?\n\nCancel keeps them separate and does not sign in.`)) {
+        await (await getClient()).auth.signOut()
+        return 'Not signed in. This device\'s recipes were left alone.'
+      }
+      begin(ownerId, email)
+      return null
+    },
+    [begin],
+  )
+
   const signIn = useCallback(
     async (email: string, password: string) => {
       const client = await getClient()
       const { data: s, error } = await client.auth.signInWithPassword({ email, password })
       if (error || !s.user) return error?.message ?? 'Could not sign in'
-      begin(s.user.id, s.user.email ?? email)
-      return null
+      return adopt(s.user.id, s.user.email ?? email)
     },
-    [begin],
+    [adopt],
+  )
+
+  const signUp = useCallback(
+    async (email: string, password: string) => {
+      const client = await getClient()
+      const { data: s, error } = await client.auth.signUp({ email, password })
+      if (error) return { error: error.message, notice: null }
+      // With email confirmation switched on there is no session until the link in the email is opened
+      if (!s.session || !s.user) return { error: null, notice: `Check ${email} for a confirmation link, then sign in.` }
+      return { error: await adopt(s.user.id, s.user.email ?? email), notice: null }
+    },
+    [adopt],
   )
 
   const signOut = useCallback(async () => {
@@ -247,5 +274,5 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
 
   const syncNow = useCallback(() => void fullSync.current(), [])
 
-  return { state, signIn, signOut, syncNow }
+  return { state, signIn, signUp, signOut, syncNow }
 }

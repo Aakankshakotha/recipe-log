@@ -214,11 +214,13 @@ function Backup() {
 }
 
 function SyncSettings() {
-  const { state, signIn, signOut, syncNow } = useSyncState()
+  const { state, signIn, signUp, signOut, syncNow } = useSyncState()
+  const [mode, setMode] = useState<'in' | 'up'>('in')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   if (state.status === 'unavailable') {
     return (
@@ -228,7 +230,7 @@ function SyncSettings() {
         </h3>
         <p className="muted small">
           Not set up. Your recipes are saved on this device only. See the README to connect a free Supabase database
-          and share one recipe book across phones and laptops.
+          and keep your recipes on all your phones and laptops.
         </p>
       </div>
     )
@@ -238,10 +240,17 @@ function SyncSettings() {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const problem = await signIn(email.trim(), password)
+    setNotice(null)
+    if (mode === 'in') {
+      setError(await signIn(email.trim(), password))
+    } else {
+      const result = await signUp(email.trim(), password)
+      setError(result.error)
+      setNotice(result.notice)
+      if (result.notice) setMode('in')
+    }
     setBusy(false)
-    if (problem) setError(problem)
-    else setPassword('')
+    setPassword('')
   }
 
   const signedIn = state.status !== 'signed-out'
@@ -259,8 +268,8 @@ function SyncSettings() {
             {state.status === 'error' && <span className="error-text">Couldn't sync: {state.error}</span>}
           </p>
           <p className="muted small">
-            Recipes, cooks, family members and photos are shared with everyone who uses this login. Theme and your API
-            key stay on this device.
+            Your recipes, cooks, family members and photos are kept in your account and shared with every device you sign
+            in on. Only people with this login can see them. Theme and your API key stay on this device.
           </p>
           <div className="row-actions">
             <button className="ghost small" onClick={syncNow} disabled={state.status === 'syncing'}>
@@ -274,8 +283,9 @@ function SyncSettings() {
       ) : (
         <form className="form" onSubmit={submit}>
           <p className="muted small">
-            Sign in with your shared login to see the same recipes on every phone and laptop. Anything already on this
-            device is merged in, not replaced.
+            {mode === 'in'
+              ? 'Sign in to see your recipes on every phone and laptop. Anything already on this device is added to your account, not replaced.'
+              : 'Create a free account to keep your own private recipe book on all your devices. Anything already on this device is added to it.'}
           </p>
           <label>
             Email
@@ -283,11 +293,31 @@ function SyncSettings() {
           </label>
           <label>
             Password
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+              minLength={mode === 'up' ? 8 : undefined}
+              required
+            />
+            {mode === 'up' && <span className="hint">At least 8 characters</span>}
           </label>
           {error && <p className="error-text small">{error}</p>}
+          {notice && <p className="small">{notice}</p>}
           <button type="submit" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
+            {busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create account'}
+          </button>
+          <button
+            type="button"
+            className="link small"
+            onClick={() => {
+              setMode(mode === 'in' ? 'up' : 'in')
+              setError(null)
+              setNotice(null)
+            }}
+          >
+            {mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </button>
         </form>
       )}
