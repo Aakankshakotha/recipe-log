@@ -284,8 +284,8 @@ function SyncSettings() {
         <form className="form" onSubmit={submit}>
           <p className="muted small">
             {mode === 'in'
-              ? 'Sign in to see your recipes on every phone and laptop. Anything already on this device is added to your account, not replaced.'
-              : 'Create a free account to keep your own private recipe book on all your devices. Anything already on this device is added to it.'}
+              ? 'Sign in to see your recipes on every phone and laptop. Recipes saved on this device before you had an account are added to it. Signing in as a different account later shows only that account’s recipes.'
+              : 'Create a free account to keep your own private recipe book on all your devices. Recipes already saved on this device are added to it.'}
           </p>
           <label>
             Email

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { AppData } from './types'
 import { normalize } from './store'
-import { getImage, saveImage } from './lib/images'
+import { deleteImage, getImage, saveImage } from './lib/images'
 import { applyRemote, diff, mergeSnapshot, photoIds, stable, type RemoteRow, type Snapshot } from './lib/syncCore'
 import { getClient, syncAvailable } from './lib/syncClient'
 
@@ -229,18 +229,34 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run])
 
-  /** Starts syncing, unless this phone holds another account's recipes and the user would rather not mix them. */
+  /**
+   * Starts syncing as this account. If the device last belonged to a different account, that account's
+   * recipes are cleared from the device (they stay safe in its cloud copy) so the new account starts clean.
+   */
   const adopt = useCallback(
     async (ownerId: string, email: string): Promise<string | null> => {
-      const hasOther = saved.current.owner && saved.current.owner !== ownerId && dataRef.current.recipes.length > 0
-      if (hasOther && !confirm(`This device already has recipes from another account. Add them to ${email} too?\n\nCancel keeps them separate and does not sign in.`)) {
-        await (await getClient()).auth.signOut()
-        return 'Not signed in. This device\'s recipes were left alone.'
+      const previous = saved.current.owner
+      if (previous && previous !== ownerId) {
+        const unsynced = diff(saved.current.snapshot, dataRef.current).length
+        if (
+          unsynced > 0 &&
+          !confirm(
+            `This device has ${unsynced} change${unsynced === 1 ? '' : 's'} that never reached the other account, and switching to ${email} will remove them from this device.\n\nContinue? (Cancel keeps them and does not sign in.)`,
+          )
+        ) {
+          await (await getClient()).auth.signOut()
+          return 'Not signed in. This device\'s recipes were left alone.'
+        }
+        const photos = photoIds(dataRef.current)
+        // Update the ref now too, so the first sync cannot send the old account's recipes to this one
+        dataRef.current = { ...dataRef.current, recipes: [], meals: [], members: [] }
+        applyRemoteData((d) => ({ ...d, recipes: [], meals: [], members: [] }))
+        await Promise.all(photos.map((id) => deleteImage(id)))
       }
       begin(ownerId, email)
       return null
     },
-    [begin],
+    [begin, applyRemoteData],
   )
 
   const signIn = useCallback(
