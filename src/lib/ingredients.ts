@@ -208,22 +208,3 @@ export function findAvoided(ingredients: string[], avoid: string[]): string[] {
     return terms.some((t) => keys.some((k) => k.includes(' ' + t) || k.includes(t + ' ')))
   })
 }
-
-export interface Duration {
-  label: string
-  seconds: number
-}
-
-/** Finds cooking times in a step, e.g. "simmer for 10-12 minutes" → [{label: '12 min', seconds: 720}]. */
-export function findDurations(step: string): Duration[] {
-  const re = /(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(hours?|hrs?|h\b|minutes?|mins?|m\b|seconds?|secs?)/gi
-  const out: Duration[] = []
-  for (const m of step.matchAll(re)) {
-    const n = Number(m[2] ?? m[1])
-    const unit = m[3].toLowerCase()
-    const mult = unit.startsWith('h') ? 3600 : unit.startsWith('s') ? 1 : 60
-    const short = mult === 3600 ? 'hr' : mult === 1 ? 'sec' : 'min'
-    out.push({ label: `${n} ${short}`, seconds: Math.round(n * mult) })
-  }
-  return out
-}

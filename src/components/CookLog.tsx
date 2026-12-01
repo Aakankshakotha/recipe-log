@@ -62,7 +62,7 @@ export function CookHistory({ cooks }: { cooks: MealEntry[] }) {
   const store = useStore()
   const [editingId, setEditingId] = useState<string | null>(null)
 
-  if (cooks.length === 0) return <p className="muted small">Not cooked yet. Tap “I cooked this” when you do.</p>
+  if (cooks.length === 0) return <p className="muted small">Not cooked yet.</p>
 
   return (
     <ul className="cooklog">

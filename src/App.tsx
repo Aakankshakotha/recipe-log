@@ -9,7 +9,6 @@ import { TodayView } from './components/TodayView'
 import { JournalView } from './components/JournalView'
 import { CollectionsView } from './components/CollectionsView'
 import { SettingsView } from './components/SettingsView'
-import { CookMode } from './components/CookMode'
 
 /** `phone: false` items are left out of the phone's bottom bar to keep it to four. */
 type NavItem = { id: Tab | 'log'; label: string; icon: LucideIcon; phone?: boolean }
@@ -33,8 +32,6 @@ export default function App() {
   const [recipeId, setRecipeId] = useState<string | null>(null)
   const [compose, setCompose] = useState(0)
   const [journalNutrition, setJournalNutrition] = useState<NutritionFilter | ''>('')
-  const [justCookedId, setJustCookedId] = useState<string | null>(null)
-  const [cookingId, setCookingId] = useState<string | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const toastTimer = useRef<number>(undefined)
 
@@ -43,7 +40,6 @@ export default function App() {
     setCompose(0)
     setJournalNutrition('')
     setRecipeId(null)
-    setJustCookedId(null)
     window.scrollTo({ top: 0 })
   }, [])
 
@@ -68,14 +64,6 @@ export default function App() {
         setJournalNutrition(filter)
         window.scrollTo({ top: 0 })
       },
-      cook: setCookingId,
-      finishCooking: (id) => {
-        setCookingId(null)
-        setTab('journal')
-        setRecipeId(id)
-        setJustCookedId(id)
-        window.scrollTo({ top: 0 })
-      },
       toast: (message) => {
         setToastMsg(message)
         window.clearTimeout(toastTimer.current)
@@ -85,7 +73,6 @@ export default function App() {
     [go],
   )
 
-  const cooking = cookingId ? store.data.recipes.find((r) => r.id === cookingId) : undefined
   const logging = tab === 'journal' && compose > 0
 
   return (
@@ -140,7 +127,6 @@ export default function App() {
                 onFormDone={() => setCompose(0)}
                 openId={recipeId}
                 setOpenId={setRecipeId}
-                justCookedId={justCookedId}
               />
             )}
             {tab === 'favorites' && (
@@ -151,7 +137,6 @@ export default function App() {
           </main>
         </div>
 
-        {cooking && <CookMode recipe={cooking} onClose={() => setCookingId(null)} />}
         {toastMsg && (
           <div className="toast" role="status">
             {toastMsg}

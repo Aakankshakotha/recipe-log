@@ -274,6 +274,7 @@ function SyncSettings() {
             {state.status === 'synced' && state.lastSynced && `Up to date, last checked ${state.lastSynced.toLocaleTimeString()}.`}
             {state.status === 'error' && <span className="error-text">Couldn't sync: {state.error}</span>}
           </p>
+          {state.notice && <p className="nutri-unknown">{state.notice}</p>}
           <p className="muted small">
             Your recipes, cooks, family members and photos are kept in your account and shared with every device you sign
             in on. Only people with this login can see them. Theme and your API key stay on this device.

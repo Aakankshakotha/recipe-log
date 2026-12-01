@@ -1426,12 +1426,6 @@ button svg {
     grid-template-columns: 1fr;
   }
 }
-.primary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 1.1rem 0 0.5rem;
-}
 .section-head {
   display: flex;
   justify-content: space-between;
@@ -1510,139 +1504,6 @@ button svg {
 }
 .journal li > span:first-child {
   white-space: nowrap;
-}
-
-/* ---------- Cook mode ---------- */
-
-.cook {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  animation: fade 0.2s ease;
-}
-.cook-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.8rem 1rem;
-}
-.cook-title {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.cook-title strong {
-  font-family: var(--display);
-  font-size: 1.2rem;
-}
-.cook-progress {
-  height: 4px;
-  background: var(--surface-2);
-}
-.cook-progress div {
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.3s ease;
-}
-.cook-body {
-  flex: 1;
-  overflow-y: auto;
-  display: grid;
-  place-items: center;
-  padding: 1.5rem;
-}
-.cook-step {
-  max-width: 760px;
-  text-align: center;
-}
-.cook-step-num {
-  width: 3rem;
-  height: 3rem;
-  margin: 0 auto 1rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  display: grid;
-  place-items: center;
-  font-size: 1.4rem;
-  font-weight: 700;
-}
-.cook-step-text {
-  font-size: clamp(1.35rem, 3.4vw, 2.1rem);
-  line-height: 1.4;
-  margin: 0 0 1.25rem;
-}
-.cook-ingredients {
-  width: min(560px, 100%);
-}
-.cook-ingredients ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.cook-ingredients li label {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0.25rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 1.15rem;
-  cursor: pointer;
-}
-.cook-ingredients li label.done {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.cook-ingredients input[type='checkbox'] {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-.timer-chip {
-  font-size: 1rem;
-  padding: 0.5rem 1rem;
-}
-.timers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-  padding: 0 1rem 0.75rem;
-}
-.timer {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-  box-shadow: var(--shadow);
-}
-.timer strong {
-  font-variant-numeric: tabular-nums;
-  font-size: 1.1rem;
-}
-.timer.done {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  animation: pulse 1s ease infinite;
-}
-@keyframes pulse {
-  50% {
-    transform: scale(1.05);
-  }
-}
-.cook-foot {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.9rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--surface);
 }
 
 /* ---------- Settings ---------- */
@@ -2886,9 +2747,6 @@ button svg {
   gap: 0.9rem;
   padding: 1.4rem 1.5rem;
 }
-.summary-card .primary-actions {
-  margin: 0.2rem 0 0;
-}
 .summary-card .stat-strip {
   grid-template-columns: none;
   grid-auto-flow: column;
@@ -2897,9 +2755,6 @@ button svg {
 .summary-card .rating-row,
 .summary-card .time-split {
   margin: 0;
-}
-.logging-card {
-  margin-bottom: 1.2rem;
 }
 .detail-body {
   display: grid;
@@ -3634,58 +3489,6 @@ button svg {
 .nutri-check .nutri-unknown {
   margin: 0;
 }
-.switch-row {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  width: 100%;
-  padding: 0.8rem 1rem;
-  text-align: left;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-weight: normal;
-}
-.switch-row:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--accent);
-}
-.switch-row strong {
-  display: block;
-  font-size: 0.95rem;
-}
-.switch-row small {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.82rem;
-  color: var(--muted);
-  line-height: 1.4;
-}
-.switch {
-  flex: none;
-  width: 2.7rem;
-  height: 1.5rem;
-  padding: 0.15rem;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background 0.15s;
-  display: block;
-}
-.switch i {
-  display: block;
-  width: 1.2rem;
-  height: 1.2rem;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s;
-}
-.switch-row.on .switch {
-  background: var(--good);
-}
-.switch-row.on .switch i {
-  transform: translateX(1.2rem);
-}
 .cook-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3698,9 +3501,6 @@ button svg {
   }
 }
 
-.switch-row {
-  justify-content: flex-start;
-}
 
 /* Cook history: a collapsed row at the bottom of the page */
 .history-card {
@@ -3769,4 +3569,79 @@ button svg {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   font-size: 0.86rem;
+}
+
+/* Side-by-side cards line up at the top and end at the same height (no stray gap between neighbours) */
+.no-pair {
+  align-items: stretch;
+}
+.no-pair > .card,
+.nutri-overview > .card,
+.detail-body .detail-col > .card {
+  margin-top: 0;
+}
+@media (max-width: 860px) {
+  .no-pair {
+    align-items: start;
+  }
+}
+
+/* "I cooked this today": a light, optional line inside the Notes card */
+.cooked-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  cursor: pointer;
+}
+.check-line input {
+  margin-top: 0.2rem;
+}
+.check-line strong {
+  display: block;
+  font-size: 0.95rem;
+}
+.check-line small {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Phone: the buttons stay small and sit beside the title instead of on a row of their own */
+@media (max-width: 560px) {
+  .detail-top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+  .detail-top > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  .detail-top .detail-actions {
+    flex: none;
+    gap: 0.35rem;
+  }
+  .detail-top .detail-actions button {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.85rem;
+  }
+  .detail-top .detail-actions .icon-only {
+    padding: 0.4rem 0.5rem;
+  }
+  /* Share is the least used: show just its icon so the row stays short */
+  .detail-top .detail-actions button:not(.icon-only):not([type='submit']):has(svg):not(:last-child) {
+    padding: 0.4rem 0.5rem;
+    font-size: 0;
+    gap: 0;
+  }
 }

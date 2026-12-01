@@ -72,6 +72,12 @@ export function normalize(raw: Saved<AppData> | null | undefined): AppData {
   }
 }
 
+/** One stored record in today's shape, for comparing it with what is in memory. Undefined if it no longer exists. */
+export function normalizeItem(collection: string, item: unknown): unknown | undefined {
+  const full = normalize({ [collection]: [item] } as never) as unknown as Record<string, unknown[]>
+  return full[collection]?.[0]
+}
+
 function load(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)

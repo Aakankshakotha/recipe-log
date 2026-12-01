@@ -14,12 +14,10 @@ Built with React + TypeScript + Vite. There's no server: everything is stored in
 
 **A recipe page**
 - Ingredients with checkboxes and a serving scaler that rounds to sensible kitchen amounts; copy them or share the whole recipe
-- **Cook history**: every time you cooked it, with date, rating, note and photo. Add one with *I cooked this*, and edit or delete any of them
+- **Cook history**: every time you cooked it, with date, rating, note and photo, in a collapsed row at the bottom. You can edit or delete any of them
 - **Nutrition Overview:** calories, protein, carbs, fat, fibre and added sugar for the whole recipe or per serving, a macro ring, labels such as *Fibre Rich* and *Moderate Protein*, a plain-language "What this means" and "How to improve this meal" (curd, paneer, egg, tofu, dal, soya…), an ingredient-by-ingredient table, and key vitamins and minerals as a share of the daily value. It is worked out from the amounts you enter, treated as raw or dry weights, and needs no AI.
 - Allergy / dislike warnings for each family member
 - Notes for next time
-
-**Cook mode**: one step at a time in big text, the screen stays on, ingredient checklist, timers detected from the steps ("simmer 10 minutes" becomes a 10 min timer button), and an option to read steps aloud. When you finish, it opens the recipe so you can rate how it went.
 
 **Settings**: family members and foods they avoid (group words like *nuts, dairy, gluten, non-veg* work), the AI key, light/dark theme, and backup/restore (a JSON file that includes photos).
 

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { AppData } from './types'
-import { normalize } from './store'
 import { deleteImage, getImage, saveImage } from './lib/images'
-import { applyRemote, diff, mergeSnapshot, photoIds, stable, type RemoteRow, type Snapshot } from './lib/syncCore'
+import { diff, mergeSnapshot, photoIds, stable, type RemoteRow, type Snapshot } from './lib/syncCore'
+import { applyPull, canonical } from './lib/syncMerge'
 import { getClient, syncAvailable } from './lib/syncClient'
 
 export type SyncStatus = 'unavailable' | 'signed-out' | 'syncing' | 'synced' | 'error'
@@ -12,6 +12,8 @@ export interface SyncState {
   email: string | null
   lastSynced: Date | null
   error: string | null
+  /** Something worth telling the user, such as a recipe kept as a copy. */
+  notice: string | null
 }
 
 export interface Sync {
@@ -72,6 +74,7 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
     email: null,
     lastSynced: null,
     error: null,
+    notice: null,
   })
   const dataRef = useRef(data)
   dataRef.current = data
@@ -116,7 +119,7 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
 
   async function push(ownerId: string) {
     const client = await getClient()
-    const rows = diff(saved.current.snapshot, dataRef.current)
+    const rows = diff(saved.current.snapshot, dataRef.current, canonical)
     for (let i = 0; i < rows.length; i += CHUNK) {
       const chunk = rows.slice(i, i + CHUNK)
       const { error } = await client
@@ -143,13 +146,23 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
       const { data: rows, error } = await query
       if (error) throw error
       if (!rows?.length) break
-      const { snapshot } = applyRemote(dataRef.current, rows as RemoteRow[])
-      saved.current.snapshot = mergeSnapshot(saved.current.snapshot, snapshot)
+      // Decide from what this device had BEFORE the rows are applied
+      const result = applyPull(dataRef.current, saved.current.snapshot, rows as RemoteRow[])
+      saved.current.snapshot = mergeSnapshot(saved.current.snapshot, result.snapshot)
       saved.current.cursor = rows[rows.length - 1].updated_at as string
       persist()
-      applyRemoteData((d) => normalize(applyRemote(d, rows as RemoteRow[]).data))
-      // `dataRef` only catches up after the next render, so look at what was just received
-      incoming = photoIds(normalize(applyRemote(dataRef.current, rows as RemoteRow[]).data))
+      // Update the in-memory copy NOW, not after the next render: the push that follows compares it with the
+      // snapshot, and an old copy there would be sent back and overwrite the newer edits just received
+      dataRef.current = result.data
+      applyRemoteData(() => result.data)
+      incoming = photoIds(result.data)
+      if (result.copies.length) {
+        const names = result.copies.join(', ')
+        setState((s) => ({
+          ...s,
+          notice: `${names} changed on another device too. The other version is kept as a copy, "(from this device)".`,
+        }))
+      }
       if (rows.length < 1000) break
     }
     await downloadPhotos(ownerId, [...new Set([...incoming, ...photoIds(dataRef.current)])])
@@ -176,10 +189,9 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
   const fullSync = useRef<() => Promise<void>>(async () => {})
   fullSync.current = () =>
     run(async (ownerId) => {
-      // First time on this device: take what is already there before sending ours
-      if (!saved.current.cursor) await pull(ownerId)
-      await push(ownerId)
+      // Always take what is on the server first, so nothing old is ever sent over newer edits
       await pull(ownerId)
+      await push(ownerId)
     })
 
   const begin = useCallback(
@@ -285,7 +297,7 @@ export function useSync(data: AppData, applyRemoteData: (update: (d: AppData) =>
     const client = await getClient()
     await client.auth.signOut()
     owner.current = null
-    setState({ status: 'signed-out', email: null, lastSynced: null, error: null })
+    setState({ status: 'signed-out', email: null, lastSynced: null, error: null, notice: null })
   }, [])
 
   const syncNow = useCallback(() => void fullSync.current(), [])

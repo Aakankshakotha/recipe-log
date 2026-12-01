@@ -1,6 +1,4 @@
 import {
-  Check,
-  ChefHat,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -19,7 +17,7 @@ import { formatDate } from '../lib/dates'
 import { scaleIngredient } from '../lib/ingredients'
 import { effortLabel, totalMinutes } from '../lib/recipe'
 import { avoidWarnings, coverPhoto, useRecipeStats } from '../lib/derived'
-import { CookEditor, CookHistory } from './CookLog'
+import { CookHistory } from './CookLog'
 import { NutritionOverview } from './NutritionOverview'
 import { RATING_LABELS } from '../lib/rating'
 import { DishImage } from './ui'
@@ -28,11 +26,9 @@ interface Props {
   recipe: Recipe
   onBack: () => void
   onEdit: () => void
-  /** Open straight on the "How did it go?" card, e.g. right after finishing cook mode. */
-  startLogging?: boolean
 }
 
-export function RecipeDetail({ recipe, onBack, onEdit, startLogging }: Props) {
+export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
@@ -40,7 +36,6 @@ export function RecipeDetail({ recipe, onBack, onEdit, startLogging }: Props) {
   const cooks = data.meals.filter((m) => m.recipeId === recipe.id).sort((a, b) => b.date.localeCompare(a.date))
   const base = recipe.servings ?? 0
   const [servings, setServings] = useState(base || 1)
-  const [logging, setLogging] = useState(!!startLogging)
   const [historyOpen, setHistoryOpen] = useState(false)
   const factor = base ? servings / base : servings
 
@@ -174,30 +169,8 @@ export function RecipeDetail({ recipe, onBack, onEdit, startLogging }: Props) {
               <TriangleAlert size={16} aria-hidden /> {warnings.map((w) => `${w.member.name} avoids ${w.matched.join(', ')}`).join(' · ')}
             </p>
           )}
-          <div className="primary-actions">
-            <button onClick={() => nav.cook(recipe.id)}>
-              <ChefHat size={17} aria-hidden /> Start cooking
-            </button>
-            <button className="ghost" onClick={() => setLogging(true)} disabled={logging}>
-              <Check size={16} aria-hidden /> I cooked this
-            </button>
-          </div>
         </section>
       </div>
-
-      {logging && (
-        <section className="card logging-card">
-          <CookEditor
-            onCancel={() => setLogging(false)}
-            onSave={(cook) => {
-              store.logCooked(recipe.id, cook)
-              setLogging(false)
-              setHistoryOpen(true)
-              nav.toast('Added to your cook history')
-            }}
-          />
-        </section>
-      )}
 
       {/* Body: what you cook with on the left, how it turned out on the right */}
       {/* Body: ingredients (and history) on the left, method and notes on the right. With neither method nor notes

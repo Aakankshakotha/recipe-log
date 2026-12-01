@@ -10,9 +10,6 @@ export interface Nav {
   logRecipe: () => void
   /** Opens the Journal already filtered by a nutrition label. */
   browseNutrition: (filter: NutritionFilter) => void
-  cook: (recipeId: string) => void
-  /** Leaves cook mode and opens the recipe on its "How did it go?" card. */
-  finishCooking: (recipeId: string) => void
   toast: (message: string) => void
 }
 

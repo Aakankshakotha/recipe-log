@@ -25,14 +25,12 @@ interface Props {
   /** Start with this nutrition filter switched on. */
   initialNutrition?: NutritionFilter | ''
   onFormDone?: () => void
-  /** A recipe just finished in cook mode: open its "How did it go?" card. */
-  justCookedId?: string | null
 }
 
 type Sort = 'recent' | 'rating' | 'most' | 'name'
 
 /** A photo gallery of recipes, most recently cooked first. Also hosts the recipe page and the log form. */
-export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, startInForm, initialNutrition, onFormDone, justCookedId }: Props) {
+export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, startInForm, initialNutrition, onFormDone }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
@@ -128,7 +126,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
       <RecipeDetail
         key={open.id}
         recipe={open}
-        startLogging={justCookedId === open.id}
         onBack={() => setOpenId(null)}
         onEdit={() => setEditing(open)}
       />

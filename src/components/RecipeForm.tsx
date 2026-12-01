@@ -95,7 +95,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
   // A new recipe can also log a first cook: when, how it went, and a note about it
   const [cooked, setCooked] = useState(true)
   const [rating, setRating] = useState<number | null>(null)
-  const [cookNote, setCookNote] = useState('')
   const [photoId, setPhotoId] = useState<string | null>(initial?.photoId ?? null)
   const [mealChoice, setMealChoice] = useState<MealType | ''>('')
   const mealType = mealChoice || guessMealType(category)
@@ -132,7 +131,7 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
       tags: [...new Set([...tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])],
       notes: notes.trim(),
     }
-    onSave(recipe, isNew && cooked ? { date, mealType, rating, notes: cookNote } : undefined)
+    onSave(recipe, isNew && cooked ? { date, mealType, rating, notes: '' } : undefined)
   }
 
   return (
@@ -387,61 +386,41 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
             </div>
           </Section>
 
-          <Section n={5} title="Notes">
+          <Section n={5} title={isNew ? 'Notes & rating' : 'Notes'}>
             <label className="field">
               <span className="f-label">
                 Notes for next time <em>(optional)</em>
               </span>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Too salty, double the garlic…" />
             </label>
-          </Section>
 
-          {isNew && (
-            <Section n={6} title="Did you cook it today?">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={cooked}
-                className={`switch-row ${cooked ? 'on' : ''}`}
-                onClick={() => setCooked(!cooked)}
-              >
-                <span className="switch" aria-hidden>
-                  <i />
-                </span>
-                <span>
-                  <strong>{cooked ? 'Yes, I cooked it' : 'No, just save the recipe'}</strong>
-                  <small>
-                    {cooked
-                      ? 'This adds a cook to its history, so you can rate it and see when you last made it.'
-                      : 'Nothing is logged as cooked. Use “I cooked this” on its page when you make it.'}
-                  </small>
-                </span>
-              </button>
-              {cooked && (
-                <>
+            {isNew && (
+              <div className="cooked-block">
+                <label className="check-line">
+                  <input type="checkbox" checked={cooked} onChange={(e) => setCooked(e.target.checked)} />
+                  <span>
+                    <strong>I cooked this today</strong>
+                    <small>Adds it to the recipe's cook history. Untick to just save the recipe.</small>
+                  </span>
+                </label>
+                {cooked && (
                   <div className="cook-fields">
                     <label className="field">
                       <span className="f-label">Cooked on</span>
                       <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
                     </label>
                     <div className="field">
-                      <span className="f-label">How was it?</span>
+                      <span className="f-label">Rating</span>
                       <span className="rate-inline">
                         <Stars value={rating} onChange={setRating} />
                         <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
                       </span>
                     </div>
                   </div>
-                  <label className="field">
-                    <span className="f-label">
-                      A note about this time <em>(optional)</em>
-                    </span>
-                    <input value={cookNote} onChange={(e) => setCookNote(e.target.value)} placeholder="Came out crispy, a bit too spicy…" />
-                  </label>
-                </>
-              )}
-            </Section>
-          )}
+                )}
+              </div>
+            )}
+          </Section>
         </div>
 
       </div>

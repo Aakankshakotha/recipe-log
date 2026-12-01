@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   findAvoided,
-  findDurations,
   formatQuantity,
   normalizeName,
   parseIngredient,
@@ -75,15 +74,5 @@ describe('matching', () => {
     const lines = ['200g paneer', '10 cashews', '1 tbsp butter', '2 onions']
     expect(findAvoided(lines, ['nuts', 'dairy', 'egg'])).toEqual(['nuts', 'dairy'])
     expect(findAvoided(lines, ['onion'])).toEqual(['onion'])
-  })
-})
-
-describe('findDurations', () => {
-  it('finds times in steps', () => {
-    expect(findDurations('Simmer for 10-12 minutes, then rest 1 hour')).toEqual([
-      { label: '12 min', seconds: 720 },
-      { label: '1 hr', seconds: 3600 },
-    ])
-    expect(findDurations('Add 2 cups water')).toEqual([])
   })
 })
