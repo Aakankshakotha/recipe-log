@@ -6,6 +6,7 @@ import {
   normalizeName,
   parseIngredient,
   scaleIngredient,
+  splitIngredientParts,
 } from './ingredients'
 
 describe('parseIngredient', () => {
@@ -41,6 +42,18 @@ describe('scaleIngredient', () => {
     expect(scaleIngredient('1 onion', 0.5)).toBe('½ onion')
     expect(scaleIngredient('3 cloves garlic', 0.5)).toBe('2 cloves garlic')
     expect(scaleIngredient('200 g paneer', 1.25)).toBe('250 g paneer')
+  })
+})
+
+describe('splitIngredientParts', () => {
+  it.each([
+    ['400 g orecchiette pasta', ['400', 'g', 'orecchiette pasta']],
+    ['200g paneer', ['200', 'g', 'paneer']],
+    ['1 1/2 tbsp oil', ['1 1/2', 'tbsp', 'oil']],
+    ['2 burrata balls', ['2', '', 'burrata balls']],
+    ['Salt to taste', ['', '', 'Salt to taste']],
+  ])('%s', (line, parts) => {
+    expect(splitIngredientParts(line)).toEqual(parts)
   })
 })
 

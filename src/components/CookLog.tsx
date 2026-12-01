@@ -29,7 +29,7 @@ export function CookEditor({
   const [photoId, setPhotoId] = useState<string | null>(initial?.photoId ?? null)
 
   return (
-    <div className="cook-editor">
+    <div className="cooklog-editor">
       <div className="section-head">
         <h3>{initial ? 'Edit this cook' : 'How did it go?'}</h3>
         <div className="rate-inline">
@@ -65,7 +65,7 @@ export function CookHistory({ cooks }: { cooks: MealEntry[] }) {
   if (cooks.length === 0) return <p className="muted small">Not cooked yet. Tap “I cooked this” when you do.</p>
 
   return (
-    <ul className="cook-history">
+    <ul className="cooklog">
       {cooks.map((c) =>
         editingId === c.id ? (
           <li key={c.id}>
@@ -79,16 +79,16 @@ export function CookHistory({ cooks }: { cooks: MealEntry[] }) {
             />
           </li>
         ) : (
-          <li key={c.id} className="cook-row">
-            {c.photoId && <Photo id={c.photoId} alt="" className="cook-thumb" />}
-            <div className="cook-body">
-              <div className="cook-top">
+          <li key={c.id} className="cooklog-row">
+            {c.photoId && <Photo id={c.photoId} alt="" className="cooklog-thumb" />}
+            <div className="cooklog-body">
+              <div className="cooklog-top">
                 <strong>{formatDate(c.date)}</strong>
                 {c.rating != null && <Stars value={c.rating} />}
               </div>
-              {c.notes && <p className="cook-note">{c.notes}</p>}
+              {c.notes && <p className="cooklog-note">{c.notes}</p>}
             </div>
-            <div className="cook-actions">
+            <div className="cooklog-actions">
               <button className="icon-btn small" aria-label="Edit this cook" onClick={() => setEditingId(c.id)}>
                 <Pencil size={14} aria-hidden />
               </button>

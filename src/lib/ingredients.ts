@@ -54,7 +54,7 @@ function parseNumber(token: string): number | null {
   return null
 }
 
-function singular(word: string): string {
+export function singular(word: string): string {
   if (word.length <= 3 || word.endsWith('ss')) return word
   if (word.endsWith('ies')) return word.slice(0, -3) + 'y'
   if (/(tomato|potato|mango)es$/.test(word)) return word.slice(0, -2)
@@ -123,6 +123,18 @@ export function splitIngredient(line: string): [string, string] {
   const { quantity, name } = parseIngredient(text)
   if (quantity == null || !name || !text.endsWith(name)) return ['', text]
   return [text.slice(0, text.length - name.length).trim(), name]
+}
+
+/** Like splitIngredient, but also separates a trailing unit: "400 g Pasta" → ["400", "g", "Pasta"]. */
+export function splitIngredientParts(line: string): [string, string, string] {
+  const [amount, name] = splitIngredient(line)
+  if (!amount) return ['', '', name]
+  const glued = amount.match(/^([\d./½⅓⅔¼¾⅕⅛⅜⅝⅞-]+)([a-zA-Z]+\.?)$/) // "200g"
+  if (glued) return [glued[1], glued[2], name]
+  const tokens = amount.split(/\s+/)
+  const last = tokens[tokens.length - 1]
+  if (tokens.length > 1 && /^[a-zA-Z]+\.?$/.test(last)) return [tokens.slice(0, -1).join(' '), last, name]
+  return [amount, '', name]
 }
 
 const NICE_FRACTIONS: [number, string][] = [

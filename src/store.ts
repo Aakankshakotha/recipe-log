@@ -37,8 +37,11 @@ export function normalize(raw: Saved<AppData> | null | undefined): AppData {
     recipes: (r.recipes ?? []).map(({ journal, ...x }: Saved<Recipe> & { journal?: { date: string; text: string }[] }) =>
         ({
           name: 'Untitled recipe',
+          description: '',
           category: '',
           prepMinutes: null,
+          cookMinutes: null,
+          effort: '',
           servings: null,
           ingredients: [],
           steps: [],

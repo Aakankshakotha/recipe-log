@@ -1,10 +1,15 @@
-import { Cloud, Download, HardDrive, Palette, Sparkles, Upload, Users } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { Cloud, Download, HardDrive, Palette, Salad, Sparkles, Upload, Users } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Member, Theme } from '../types'
 import { exportBackup, newId, readBackup, useStore } from '../store'
 import { useNav } from '../nav'
 import { useSyncState } from '../sync'
-import { ListInput, Segmented } from './ui'
+import { listImageIds } from '../lib/images'
+import { photoIds } from '../lib/syncCore'
+import { foodsStatus, refreshFoods } from '../lib/foodsSource'
+import { syncAvailable } from '../lib/syncClient'
+import { useFoodsVersion } from '../lib/useFoods'
+import { ListInput, Photo, Segmented } from './ui'
 
 export function SettingsView() {
   return (
@@ -14,6 +19,8 @@ export function SettingsView() {
       <Family />
       <AiSettings />
       <Backup />
+      <FoodList />
+      <PhotoCheck />
     </section>
   )
 }
@@ -320,6 +327,104 @@ function SyncSettings() {
             {mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </button>
         </form>
+      )}
+    </div>
+  )
+}
+
+/** Read-only: what pictures this browser holds, and whether recipes and cooks can find theirs. */
+function PhotoCheck() {
+  const { data } = useStore()
+  const [stored, setStored] = useState<string[] | null>(null)
+  useEffect(() => {
+    void listImageIds().then(setStored, () => setStored([]))
+  }, [])
+
+  if (!stored) return null
+  const has = new Set(stored)
+  const used = photoIds(data)
+  const missing = used.filter((id) => !has.has(id))
+  const unattached = stored.filter((id) => !used.includes(id))
+  const recipePhotos = data.recipes.filter((r) => r.photoId).length
+  const cookPhotos = data.meals.filter((m) => m.photoId).length
+
+  return (
+    <div className="card">
+      <h3 className="settings-title">
+        <HardDrive size={18} aria-hidden /> Photos check
+      </h3>
+      <ul className="photo-check">
+        <li>
+          Pictures stored in this browser: <strong>{stored.length}</strong>
+        </li>
+        <li>
+          Recipes with a photo: <strong>{recipePhotos}</strong> · cooks and meals with a photo: <strong>{cookPhotos}</strong>
+        </li>
+        <li>
+          Of those, picture file found: <strong>{used.length - missing.length}</strong> of <strong>{used.length}</strong>
+          {missing.length > 0 && <span className="error-text"> ({missing.length} missing from this browser)</span>}
+        </li>
+        <li>
+          Stored but not attached to any recipe or meal: <strong>{unattached.length}</strong>
+        </li>
+      </ul>
+      {unattached.length > 0 && (
+        <>
+          <p className="muted small">These pictures are saved here but no recipe or meal points to them:</p>
+          <div className="unattached-grid">
+            {unattached.slice(0, 24).map((id) => (
+              <Photo key={id} id={id} alt="Unattached picture" className="unattached-thumb" />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Which list of foods the nutrition labels use: the built-in one, or the shared one from the database. */
+function FoodList() {
+  useFoodsVersion() // re-render when the list changes
+  const [busy, setBusy] = useState(false)
+  const [, bump] = useState(0)
+  const status = foodsStatus()
+
+  const refresh = async () => {
+    setBusy(true)
+    await refreshFoods()
+    setBusy(false)
+    bump((n) => n + 1)
+  }
+
+  const missingTable = status.error && /foods|relation|schema cache|404/i.test(status.error)
+  return (
+    <div className="card">
+      <h3 className="settings-title">
+        <Salad size={18} aria-hidden /> Food list
+      </h3>
+      <p className="small">
+        <strong>{status.total}</strong> foods for the nutrition labels
+        {status.fromDatabase > 0
+          ? `, including ${status.fromDatabase} from your database${status.updated ? ` (updated ${status.updated.toLocaleTimeString()})` : ''}.`
+          : ', all built in.'}
+      </p>
+      {!syncAvailable && <p className="muted small">The shared database list isn&apos;t connected on this copy of the app.</p>}
+      {status.error && (
+        <p className="error-text small">
+          Couldn&apos;t load the database list ({status.error}). Using what the app already has.
+          {missingTable && ' If you haven\'t yet, run supabase/foods.sql in Supabase.'}
+        </p>
+      )}
+      <p className="muted small">
+        To add or change a food for every device, edit the <code>foods</code> table in Supabase (Table Editor). Spellings
+        must be exact: a misspelt ingredient isn&apos;t recognised.
+      </p>
+      {syncAvailable && (
+        <div className="row-actions">
+          <button className="ghost small" onClick={() => void refresh()} disabled={busy}>
+            {busy ? 'Loading…' : 'Refresh the list'}
+          </button>
+        </div>
       )}
     </div>
   )

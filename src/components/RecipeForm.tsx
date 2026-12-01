@@ -1,11 +1,13 @@
-import { Check, ChevronRight, Lightbulb, Plus, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import type { MealType, Recipe } from '../types'
+import { Check, Plus, X } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { MEAL_TYPES, type Effort, type MealType, type Recipe } from '../types'
 import { newId, useStore } from '../store'
-import { splitIngredient } from '../lib/ingredients'
-import { todayISO } from '../lib/dates'
+import { splitIngredientParts } from '../lib/ingredients'
+import { EFFORTS, totalMinutes } from '../lib/recipe'
+import { capitalize, todayISO } from '../lib/dates'
 import { RATING_LABELS } from '../lib/rating'
-import { DishImage, PhotoTile, Stars } from './ui'
+import { NutritionCheck } from './NutritionCheck'
+import { PhotoTile, Stars } from './ui'
 
 /** What the "How was it?" card records when a brand-new recipe is logged as eaten. */
 export interface LoggedMeal {
@@ -29,6 +31,8 @@ const lines = (text: string) =>
 
 const toNumber = (v: string) => (v.trim() === '' ? null : Number(v))
 
+const UNITS = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'clove', 'pinch', 'piece', 'slice', 'can', 'bunch', 'sprig']
+
 const STARTER_TAGS = ['weeknight', 'quick', 'comfort food', 'baking', 'vegetarian', 'party', 'kids']
 
 function guessMealType(category: string): MealType {
@@ -39,17 +43,38 @@ function guessMealType(category: string): MealType {
   return 'dinner'
 }
 
+/** A form card with a numbered heading, like "1  Photo & basics". */
+function Section({ n, title, action, children }: { n: number; title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card form-section">
+      <div className="form-section-head">
+        <span className="section-num" aria-hidden>
+          {n}
+        </span>
+        <h3>{title}</h3>
+        {action && <span className="form-section-action">{action}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 export function RecipeForm({ initial, onSave, onCancel }: Props) {
   const isNew = !initial?.id
   const [name, setName] = useState(initial?.name ?? '')
   const [category, setCategory] = useState(initial?.category ?? '')
   const [date, setDate] = useState(todayISO())
+  const [description, setDescription] = useState(initial?.description ?? '')
   const [prep, setPrep] = useState(initial?.prepMinutes?.toString() ?? '')
+  const [cook, setCook] = useState(initial?.cookMinutes?.toString() ?? '')
+  const [effort, setEffort] = useState<Effort | ''>(initial?.effort ?? '')
   const [servings, setServings] = useState(initial?.servings ?? 2)
-  const [ingredients, setIngredients] = useState<[string, string][]>(() => {
-    const rows = (initial?.ingredients ?? []).map(splitIngredient)
-    return rows.length ? rows : [['', ''], ['', '']]
+  const [ingredients, setIngredients] = useState<[string, string, string][]>(() => {
+    const rows = (initial?.ingredients ?? []).map(splitIngredientParts)
+    return rows.length ? rows : [['', '', ''], ['', '', '']]
   })
+  const [pasting, setPasting] = useState(false)
+  const [pasted, setPasted] = useState('')
   const [steps, setSteps] = useState<string[]>(() => (initial?.steps?.length ? initial.steps : ['']))
   const { data } = useStore()
   const [tags, setTags] = useState<string[]>(initial?.tags ?? [])
@@ -67,11 +92,24 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
     .filter((t) => !tags.includes(t))
     .slice(0, 8)
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  // A new recipe can also log a first cook: when, how it went, and a note about it
+  const [cooked, setCooked] = useState(true)
   const [rating, setRating] = useState<number | null>(null)
+  const [cookNote, setCookNote] = useState('')
   const [photoId, setPhotoId] = useState<string | null>(initial?.photoId ?? null)
+  const [mealChoice, setMealChoice] = useState<MealType | ''>('')
+  const mealType = mealChoice || guessMealType(category)
 
-  const setIngredient = (i: number, part: 0 | 1, value: string) =>
-    setIngredients(ingredients.map((row, idx) => (idx === i ? (part === 0 ? [value, row[1]] : [row[0], value]) : row)))
+  const setIngredient = (i: number, part: 0 | 1 | 2, value: string) =>
+    setIngredients(ingredients.map((row, idx) => (idx === i ? (row.map((v, p) => (p === part ? value : v)) as [string, string, string]) : row)))
+  const addPasted = () => {
+    const rows = lines(pasted).map(splitIngredientParts)
+    if (rows.length) setIngredients([...ingredients.filter((r) => r.some(Boolean)), ...rows])
+    setPasted('')
+    setPasting(false)
+  }
+  const ingredientLines = ingredients.map((row) => row.join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const total = totalMinutes({ prepMinutes: toNumber(prep), cookMinutes: toNumber(cook) })
   const setStep = (i: number, value: string) => setSteps(steps.map((s, idx) => (idx === i ? value : s)))
 
   const submit = (e: FormEvent) => {
@@ -83,141 +121,227 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
       favorite: initial?.favorite ?? false,
       photoId,
       name: name.trim(),
+      description: description.trim(),
       category: category.trim(),
       prepMinutes: toNumber(prep),
+      cookMinutes: toNumber(cook),
+      effort,
       servings,
-      ingredients: ingredients.map(([q, n]) => `${q} ${n}`.trim()).filter(Boolean),
+      ingredients: ingredientLines,
       steps: lines(steps.join('\n')),
       tags: [...new Set([...tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])],
-      // For a new recipe the note belongs to this first cook; when editing it's the recipe's own note
-      notes: isNew ? '' : notes.trim(),
+      notes: notes.trim(),
     }
-    onSave(recipe, isNew ? { date, mealType: guessMealType(category), rating, notes } : undefined)
+    onSave(recipe, isNew && cooked ? { date, mealType, rating, notes: cookNote } : undefined)
   }
 
   return (
     <form className="recipe-form" onSubmit={submit}>
       <header className="detail-top">
         <div>
-          <nav className="crumbs" aria-label="Breadcrumb">
-            <button type="button" className="crumb" onClick={onCancel}>
-              Journal
-            </button>
-            <ChevronRight size={13} aria-hidden />
-            <span>{isNew ? 'New entry' : 'Edit'}</span>
-          </nav>
+          <p className="page-eyebrow form-eyebrow">{isNew ? 'A new page for your cookbook' : 'Editing your recipe'}</p>
           <h2>{isNew ? 'Log a recipe' : 'Edit recipe'}</h2>
+          <p className="muted form-sub">
+            {isNew ? 'Capture it while it’s fresh. You can always add details later.' : 'Change anything and save.'}
+          </p>
         </div>
         <div className="detail-actions">
           <button type="button" className="ghost" onClick={onCancel}>
             Cancel
           </button>
           <button type="submit" disabled={!name.trim()}>
-            <Check size={16} aria-hidden /> Save
+            <Check size={16} aria-hidden /> Save recipe
           </button>
         </div>
       </header>
 
-      <div className="detail-layout form-layout">
-        <div className="detail-main">
-          <section className="card basics">
-            <PhotoTile photoId={photoId} onChange={setPhotoId} />
-            <div className="basics-fields">
-              <input
-                className="name-input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="What did you make?"
-                aria-label="Recipe name"
-                autoFocus={!initial?.name}
-                required
-              />
-              <input
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                placeholder="Category, e.g. Dinner"
-                aria-label="Category"
-                list="categories"
-              />
-              <div className="tag-field">
-                <div className="tag-input">
-                  {tags.map((t) => (
-                    <span key={t} className="tag removable">
-                      {t}
-                      <button type="button" aria-label={`Remove tag ${t}`} onClick={() => setTags(tags.filter((x) => x !== t))}>
-                        <X size={11} aria-hidden />
-                      </button>
-                    </span>
-                  ))}
+      <div className="form-column">
+        <div className="form-stack">
+          <Section n={1} title="Photo & basics">
+            <div className="basics">
+              <PhotoTile photoId={photoId} onChange={setPhotoId} />
+              <div className="basics-fields">
+                <label className="field">
+                  <span className="f-label">Recipe name</span>
                   <input
-                    value={tagDraft}
-                    onChange={(e) => (e.target.value.endsWith(',') ? addTags(e.target.value) : setTagDraft(e.target.value))}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && tagDraft.trim()) {
-                        e.preventDefault()
-                        addTags(tagDraft)
-                      } else if (e.key === 'Backspace' && !tagDraft && tags.length) setTags(tags.slice(0, -1))
-                    }}
-                    onBlur={() => tagDraft.trim() && addTags(tagDraft)}
-                    placeholder={tags.length ? 'Add another…' : 'Tags: weeknight, baking… (groups into Collections)'}
-                    aria-label="Tags"
+                    className="name-input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="What did you make?"
+                    autoFocus={!initial?.name}
+                    required
                   />
-                </div>
-                {tagIdeas.length > 0 && (
-                  <div className="tag-ideas">
-                    {tagIdeas.map((t) => (
-                      <button type="button" key={t} className="chip small" onClick={() => addTags(t)}>
-                        + {t}
+                </label>
+                <label className="field">
+                  <span className="f-label">
+                    Short description <em>(optional)</em>
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="A line or two about it"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="two-col-fields">
+              <label className="field">
+                <span className="f-label">Category</span>
+                <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Dinner" list="categories" />
+              </label>
+              {isNew && (
+                <div className="field">
+                  <span className="f-label">Meal type</span>
+                  <div className="seg-row" role="group" aria-label="Meal type">
+                    {MEAL_TYPES.map((t) => (
+                      <button type="button" key={t} className={mealType === t ? 'on' : ''} onClick={() => setMealChoice(t)}>
+                        {capitalize(t)}
                       </button>
                     ))}
                   </div>
-                )}
+                </div>
+              )}
+            </div>
+
+            <div className="field">
+              <span className="f-label">Tags</span>
+              <div className="tag-input">
+                {tags.map((t) => (
+                  <span key={t} className="tag removable">
+                    {t}
+                    <button type="button" aria-label={`Remove tag ${t}`} onClick={() => setTags(tags.filter((x) => x !== t))}>
+                      <X size={11} aria-hidden />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  value={tagDraft}
+                  onChange={(e) => (e.target.value.endsWith(',') ? addTags(e.target.value) : setTagDraft(e.target.value))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && tagDraft.trim()) {
+                      e.preventDefault()
+                      addTags(tagDraft)
+                    } else if (e.key === 'Backspace' && !tagDraft && tags.length) setTags(tags.slice(0, -1))
+                  }}
+                  onBlur={() => tagDraft.trim() && addTags(tagDraft)}
+                  placeholder={tags.length ? 'Add a tag…' : 'Add a tag, e.g. weeknight'}
+                  aria-label="Tags"
+                />
               </div>
-              <div className="mini-fields">
-                {isNew && (
-                  <label className="mini">
-                    <span>Date</span>
-                    <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
-                  </label>
-                )}
-                <label className="mini">
-                  <span>Time</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={prep}
-                    onChange={(e) => setPrep(e.target.value)}
-                    placeholder="e.g. 30 min"
-                  />
-                </label>
-                <div className="mini">
-                  <span>Serves</span>
-                  <div className="mini-stepper">
-                    <button type="button" aria-label="Fewer servings" onClick={() => setServings(Math.max(1, servings - 1))}>
-                      −
+              {tagIdeas.length > 0 && (
+                <div className="tag-ideas">
+                  {tagIdeas.map((t) => (
+                    <button type="button" key={t} className="chip small" onClick={() => addTags(t)}>
+                      + {t}
                     </button>
-                    <output>{servings}</output>
-                    <button type="button" aria-label="More servings" onClick={() => setServings(servings + 1)}>
-                      +
-                    </button>
-                  </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Section>
+
+          <Section n={2} title="Time & servings">
+            <div className="time-grid">
+              <label className="field">
+                <span className="f-label">Prep time</span>
+                <span className="unit-input">
+                  <input type="number" min={0} value={prep} onChange={(e) => setPrep(e.target.value)} placeholder="0" />
+                  <i>min</i>
+                </span>
+              </label>
+              <label className="field">
+                <span className="f-label">Cook time</span>
+                <span className="unit-input">
+                  <input type="number" min={0} value={cook} onChange={(e) => setCook(e.target.value)} placeholder="0" />
+                  <i>min</i>
+                </span>
+              </label>
+              <div className="field">
+                <span className="f-label">Total</span>
+                <output className="total-box">{total != null ? `${total} min` : '—'}</output>
+              </div>
+              <div className="field">
+                <span className="f-label">Servings</span>
+                <div className="stepper-box">
+                  <button type="button" aria-label="Fewer servings" onClick={() => setServings(Math.max(1, servings - 1))}>
+                    −
+                  </button>
+                  <output>{servings}</output>
+                  <button type="button" aria-label="More servings" onClick={() => setServings(servings + 1)}>
+                    +
+                  </button>
                 </div>
               </div>
             </div>
-          </section>
+            <div className="field">
+              <span className="f-label">Effort</span>
+              <div className="chips" role="group" aria-label="Effort">
+                {EFFORTS.map((e) => (
+                  <button
+                    type="button"
+                    key={e.value}
+                    className={`chip effort ${effort === e.value ? 'on' : ''}`}
+                    onClick={() => setEffort(effort === e.value ? '' : e.value)}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Section>
 
-          <section className="card">
-            <div className="section-head">
-              <h3>Ingredients</h3>
-              <button type="button" className="link-btn" onClick={() => setIngredients([...ingredients, ['', '']])}>
-                <Plus size={14} aria-hidden /> Add
-              </button>
+          <Section
+            n={3}
+            title="Ingredients"
+            action={
+              <>
+                <button type="button" className="link-btn" onClick={() => setPasting(!pasting)}>
+                  Paste a list
+                </button>
+                <button type="button" className="link-btn" onClick={() => setIngredients([...ingredients, ['', '', '']])}>
+                  <Plus size={14} aria-hidden /> Add ingredient
+                </button>
+              </>
+            }
+          >
+            {pasting && (
+              <div className="paste-box">
+                <textarea
+                  rows={5}
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder={'One ingredient per line, e.g.\n400 g pasta\n2 cloves garlic'}
+                  aria-label="Ingredient list"
+                  autoFocus
+                />
+                <div className="actions">
+                  <button type="button" className="ghost small" onClick={() => setPasting(false)}>
+                    Cancel
+                  </button>
+                  <button type="button" className="small" onClick={addPasted} disabled={!pasted.trim()}>
+                    Add these
+                  </button>
+                </div>
+              </div>
+            )}
+            <datalist id="units">
+              {UNITS.map((u) => (
+                <option key={u} value={u} />
+              ))}
+            </datalist>
+            <div className="ingredient-head" aria-hidden>
+              <span>Qty</span>
+              <span>Unit</span>
+              <span>Ingredient</span>
             </div>
             <div className="form-rows">
-              {ingredients.map(([qty, item], i) => (
+              {ingredients.map(([qty, unit, item], i) => (
                 <div key={i} className="ingredient-row">
-                  <input value={qty} onChange={(e) => setIngredient(i, 0, e.target.value)} placeholder="Qty" aria-label="Quantity" />
-                  <input value={item} onChange={(e) => setIngredient(i, 1, e.target.value)} placeholder="Ingredient" aria-label="Ingredient" />
+                  <input value={qty} onChange={(e) => setIngredient(i, 0, e.target.value)} placeholder="250" aria-label="Quantity" inputMode="decimal" />
+                  <input value={unit} onChange={(e) => setIngredient(i, 1, e.target.value)} placeholder="g" aria-label="Unit" list="units" />
+                  <input value={item} onChange={(e) => setIngredient(i, 2, e.target.value)} placeholder="Ingredient" aria-label="Ingredient" />
                   {ingredients.length > 1 && (
                     <button
                       type="button"
@@ -231,15 +355,18 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
                 </div>
               ))}
             </div>
-          </section>
+            <NutritionCheck ingredients={ingredientLines} servings={servings} />
+          </Section>
 
-          <section className="card">
-            <div className="section-head">
-              <h3>Method</h3>
+          <Section
+            n={4}
+            title="Instructions"
+            action={
               <button type="button" className="link-btn" onClick={() => setSteps([...steps, ''])}>
                 <Plus size={14} aria-hidden /> Add step
               </button>
-            </div>
+            }
+          >
             <div className="form-rows">
               {steps.map((step, i) => (
                 <div key={i} className="step-row">
@@ -258,50 +385,65 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
                 </div>
               ))}
             </div>
-          </section>
+          </Section>
 
-          <section className="card">
-            <div className="section-head">
-              <h3>How was it?</h3>
-              {isNew && (
-                <div className="rate-inline">
-                  <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
-                  <Stars value={rating} onChange={setRating} />
-                </div>
+          <Section n={5} title="Notes">
+            <label className="field">
+              <span className="f-label">
+                Notes for next time <em>(optional)</em>
+              </span>
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Too salty, double the garlic…" />
+            </label>
+          </Section>
+
+          {isNew && (
+            <Section n={6} title="Did you cook it today?">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={cooked}
+                className={`switch-row ${cooked ? 'on' : ''}`}
+                onClick={() => setCooked(!cooked)}
+              >
+                <span className="switch" aria-hidden>
+                  <i />
+                </span>
+                <span>
+                  <strong>{cooked ? 'Yes, I cooked it' : 'No, just save the recipe'}</strong>
+                  <small>
+                    {cooked
+                      ? 'This adds a cook to its history, so you can rate it and see when you last made it.'
+                      : 'Nothing is logged as cooked. Use “I cooked this” on its page when you make it.'}
+                  </small>
+                </span>
+              </button>
+              {cooked && (
+                <>
+                  <div className="cook-fields">
+                    <label className="field">
+                      <span className="f-label">Cooked on</span>
+                      <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
+                    </label>
+                    <div className="field">
+                      <span className="f-label">How was it?</span>
+                      <span className="rate-inline">
+                        <Stars value={rating} onChange={setRating} />
+                        <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <label className="field">
+                    <span className="f-label">
+                      A note about this time <em>(optional)</em>
+                    </span>
+                    <input value={cookNote} onChange={(e) => setCookNote(e.target.value)} placeholder="Came out crispy, a bit too spicy…" />
+                  </label>
+                </>
               )}
-            </div>
-            <div className="form-rows">
-              <input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={isNew ? 'A note about how it went (optional)' : 'Notes for next time'}
-                aria-label="Note for next time"
-              />
-            </div>
-          </section>
+            </Section>
+          )}
         </div>
 
-        <aside className="detail-side">
-          <section className="card preview-card">
-            <h4>Preview</h4>
-            <DishImage photoId={photoId} name={name || 'recipe'} category={category} className="preview-photo" />
-            <strong className={`preview-title ${name.trim() ? '' : 'empty'}`}>{name.trim() || 'Untitled recipe'}</strong>
-            <div className="journal-meta muted small">
-              <span>
-                {prep ? `${prep} min` : '— min'} · Serves {servings}
-              </span>
-              {isNew && <Stars value={rating} />}
-            </div>
-          </section>
-          {isNew && (
-            <section className="notes-card">
-              <h4>
-                <Lightbulb size={13} aria-hidden /> Quick tip
-              </h4>
-              <p className="notes">Only the name is required. You can add ingredients and steps later.</p>
-            </section>
-          )}
-        </aside>
       </div>
     </form>
   )

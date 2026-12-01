@@ -1,14 +1,17 @@
-import { NotebookPen, Plus, Search, Shuffle, Sparkles, Star } from 'lucide-react'
+import { Layers, NotebookPen, Plus, Search, Shuffle, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
-import { daysBetween, formatDate, todayISO } from '../lib/dates'
+import { daysBetween, todayISO } from '../lib/dates'
 import { useRecipeStats } from '../lib/derived'
+import { useFoodsVersion } from '../lib/useFoods'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDetail } from './RecipeDetail'
 import { ImportRecipe } from './ImportRecipe'
-import { DishImage, Empty } from './ui'
+import { NUTRITION_FILTERS, analyseRecipe, type NutritionFilter } from '../lib/nutrition'
+import { RecipeCard } from './RecipeCard'
+import { Empty } from './ui'
 
 interface Props {
   title: string
@@ -19,6 +22,8 @@ interface Props {
   /** Show only recipes with this tag (a collection). */
   tag?: string
   startInForm?: boolean
+  /** Start with this nutrition filter switched on. */
+  initialNutrition?: NutritionFilter | ''
   onFormDone?: () => void
   /** A recipe just finished in cook mode: open its "How did it go?" card. */
   justCookedId?: string | null
@@ -27,7 +32,7 @@ interface Props {
 type Sort = 'recent' | 'rating' | 'most' | 'name'
 
 /** A photo gallery of recipes, most recently cooked first. Also hosts the recipe page and the log form. */
-export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, startInForm, onFormDone, justCookedId }: Props) {
+export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, startInForm, initialNutrition, onFormDone, justCookedId }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
@@ -36,6 +41,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState<Sort>('recent')
   const [notCooked, setNotCooked] = useState(false)
+  const [nutrition, setNutrition] = useState<NutritionFilter | ''>(initialNutrition ?? '')
   const [editing, setEditing] = useState<Partial<Recipe> | null>(startInForm ? {} : null)
   const [importing, setImporting] = useState(false)
 
@@ -44,6 +50,16 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     [data.recipes, onlyFavorites, tag],
   )
   const categories = useMemo(() => [...new Set(scoped.map((r) => r.category).filter(Boolean))].sort(), [scoped])
+  const foodsVersion = useFoodsVersion()
+  const analysis = useMemo(
+    () => new Map(scoped.map((r) => [r.id, analyseRecipe(r.ingredients, r.servings)])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scoped, foodsVersion],
+  )
+  const nutritionCounts = useMemo(
+    () => NUTRITION_FILTERS.map((f) => ({ ...f, count: scoped.filter((r) => f.test(analysis.get(r.id)!)).length })),
+    [scoped, analysis],
+  )
 
   const entries = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -60,9 +76,10 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     return scoped
       .filter((r) => !category || r.category === category)
       .filter((r) => !notCooked || !stats.has(r.id))
+      .filter((r) => !nutrition || NUTRITION_FILTERS.find((f) => f.key === nutrition)!.test(analysis.get(r.id)!))
       .filter((r) => !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)))
       .sort(sorters[sort])
-  }, [scoped, stats, query, category, sort, notCooked])
+  }, [scoped, stats, query, category, sort, notCooked, nutrition, analysis])
 
   const surpriseMe = () => {
     // Weighted toward favorites and recipes not cooked for a while
@@ -118,13 +135,18 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     )
   }
 
-  const filtering = !!query || !!category || notCooked
+  const filtering = !!query || !!category || notCooked || !!nutrition
 
   return (
     <section>
       <header className="page-head">
         <h1 className="page-title">{title}</h1>
         <div className="toolbar-actions">
+          {title === 'Journal' && (
+            <button className="ghost small phone-only" onClick={() => nav.go('collections')}>
+              <Layers size={15} aria-hidden /> Collections
+            </button>
+          )}
           {scoped.length > 1 && (
             <button className="ghost small" onClick={surpriseMe} title="Pick something for me">
               <Shuffle size={15} aria-hidden /> Surprise me
@@ -170,13 +192,29 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
         </div>
       )}
 
+      {scoped.length > 0 && (
+        <div className="chips journal-filters nutrition-filters" role="group" aria-label="Filter by nutrition">
+          <span className="chips-label">Nutrition</span>
+          {nutritionCounts.map((f) => (
+            <button
+              key={f.key}
+              className={`chip ${nutrition === f.key ? 'on' : ''}`}
+              onClick={() => setNutrition(nutrition === f.key ? '' : f.key)}
+              disabled={f.count === 0 && nutrition !== f.key}
+            >
+              {f.label} · {f.count}
+            </button>
+          ))}
+        </div>
+      )}
+
       {scoped.length === 0 ? (
         onlyFavorites ? (
           <Empty icon={<NotebookPen size={28} />} title="No favorites yet">
             <p className="muted">Tap the heart on a recipe to keep it here.</p>
           </Empty>
         ) : tag ? (
-          <Empty icon={<NotebookPen size={28} />} title="Nothing in this collection" />
+          <Empty icon={<NotebookPen size={28} />} title="Nothing here yet" />
         ) : (
           <Empty icon={<NotebookPen size={28} />} title="Your journal is empty">
             <p className="muted">Log a recipe, or snap a photo of a cookbook page to import it.</p>
@@ -192,34 +230,11 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
         <Empty icon={<Search size={28} />} title={filtering ? 'Nothing matches your filters' : 'Nothing here'} />
       ) : (
         <ul className="grid journal-grid">
-          {entries.map((r) => {
-            const s = stats.get(r.id)
-            const meta = [
-              s?.lastCooked ? formatDate(s.lastCooked) : 'Not cooked yet',
-              r.prepMinutes != null && `${r.prepMinutes} min`,
-            ].filter(Boolean)
-            return (
-              <li key={r.id}>
-                <button className="card recipe-card journal-card" onClick={() => setOpenId(r.id)}>
-                  <div className="journal-photo">
-                    <DishImage photoId={r.photoId} name={r.name} category={r.category} className="recipe-photo" />
-                    {r.category && <span className="journal-badge">{r.category}</span>}
-                  </div>
-                  <div className="recipe-card-body">
-                    <strong className="journal-title">{r.name}</strong>
-                    <div className="journal-meta muted small">
-                      <span>{meta.join(' · ')}</span>
-                      {s?.avgRating != null && (
-                        <span className="journal-rating">
-                          <Star size={13} fill="currentColor" aria-hidden /> {Math.round(s.avgRating * 10) / 10}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              </li>
-            )
-          })}
+          {entries.map((r) => (
+            <li key={r.id}>
+              <RecipeCard recipe={r} stats={stats.get(r.id)} nutrition={analysis.get(r.id)!} onOpen={() => setOpenId(r.id)} />
+            </li>
+          ))}
         </ul>
       )}
 

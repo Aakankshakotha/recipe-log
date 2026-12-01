@@ -45,6 +45,9 @@ export async function deleteImage(id: string) {
   await tx('readwrite', (s) => s.delete(id))
 }
 
+/** Ids of every picture stored in this browser. */
+export const listImageIds = () => tx<IDBValidKey[]>('readonly', (s) => s.getAllKeys()).then((keys) => keys.map(String))
+
 export const getImage = (id: string) => tx<Blob | undefined>('readonly', (s) => s.get(id))
 
 export async function getImageURL(id: string): Promise<string | null> {

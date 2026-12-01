@@ -2,11 +2,16 @@ export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
 export const MEAL_TYPES: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
+export type Effort = 'easy' | 'medium' | 'weekend'
+
 export interface Recipe {
   id: string
   name: string
+  description: string
   category: string
-  prepMinutes: number | null
+  prepMinutes: number | null // hands-on time; older recipes stored the total here
+  cookMinutes: number | null
+  effort: Effort | ''
   servings: number | null
   ingredients: string[]
   steps: string[]

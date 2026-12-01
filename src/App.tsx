@@ -1,31 +1,38 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, CookingPot, Heart, House, Layers, Settings, SquarePen, type LucideIcon } from 'lucide-react'
 import { StoreContext, useAppData } from './store'
 import { NavContext, type Nav, type Tab } from './nav'
 import { SyncContext, useSync } from './sync'
+import { refreshFoods } from './lib/foodsSource'
+import type { NutritionFilter } from './lib/nutrition'
 import { TodayView } from './components/TodayView'
 import { JournalView } from './components/JournalView'
 import { CollectionsView } from './components/CollectionsView'
 import { SettingsView } from './components/SettingsView'
 import { CookMode } from './components/CookMode'
 
-type NavItem = { id: Tab | 'log'; label: string; icon: LucideIcon }
+/** `phone: false` items are left out of the phone's bottom bar to keep it to four. */
+type NavItem = { id: Tab | 'log'; label: string; icon: LucideIcon; phone?: boolean }
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'today', label: 'Home', icon: House },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'log', label: 'Log a recipe', icon: SquarePen },
-  { id: 'collections', label: 'Collections', icon: Layers },
+  { id: 'collections', label: 'Collections', icon: Layers, phone: false },
   { id: 'favorites', label: 'Favorites', icon: Heart },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'settings', label: 'Settings', icon: Settings, phone: false },
 ]
 
 export default function App() {
   const store = useAppData()
   const sync = useSync(store.data, store.applyRemoteData)
+  useEffect(() => {
+    void refreshFoods()
+  }, [])
   const [tab, setTab] = useState<Tab>('today')
   const [recipeId, setRecipeId] = useState<string | null>(null)
   const [compose, setCompose] = useState(0)
+  const [journalNutrition, setJournalNutrition] = useState<NutritionFilter | ''>('')
   const [justCookedId, setJustCookedId] = useState<string | null>(null)
   const [cookingId, setCookingId] = useState<string | null>(null)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
@@ -34,6 +41,7 @@ export default function App() {
   const go = useCallback((t: Tab) => {
     setTab(t)
     setCompose(0)
+    setJournalNutrition('')
     setRecipeId(null)
     setJustCookedId(null)
     window.scrollTo({ top: 0 })
@@ -51,6 +59,13 @@ export default function App() {
         setTab('journal')
         setRecipeId(null)
         setCompose((c) => c + 1)
+        window.scrollTo({ top: 0 })
+      },
+      browseNutrition: (filter) => {
+        setTab('journal')
+        setRecipeId(null)
+        setCompose(0)
+        setJournalNutrition(filter)
         window.scrollTo({ top: 0 })
       },
       cook: setCookingId,
@@ -91,7 +106,7 @@ export default function App() {
                 return (
                   <button
                     key={t.id}
-                    className={active ? 'tab active' : 'tab'}
+                    className={`tab ${active ? 'active' : ''} ${t.phone === false ? 'hide-phone' : ''} ${t.id === 'log' ? 'log-tab' : ''}`}
                     onClick={() => (t.id === 'log' ? nav.logRecipe() : go(t.id))}
                     aria-current={active ? 'page' : undefined}
                   >
@@ -107,7 +122,9 @@ export default function App() {
               </span>
               <span className="profile-text">
                 <strong>{store.data.settings.name.trim() || 'Add your name'}</strong>
-                <span>{store.data.recipes.length} recipes logged</span>
+                <span>
+                  {store.data.recipes.length} recipe{store.data.recipes.length === 1 ? '' : 's'} logged
+                </span>
               </span>
             </button>
           </header>
@@ -116,7 +133,8 @@ export default function App() {
             {tab === 'today' && <TodayView />}
             {tab === 'journal' && (
               <JournalView
-                key={compose}
+                key={`${compose}-${journalNutrition}`}
+                initialNutrition={journalNutrition}
                 title="Journal"
                 startInForm={compose > 0}
                 onFormDone={() => setCompose(0)}
