@@ -138,11 +138,7 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
     <form className="recipe-form" onSubmit={submit}>
       <header className="detail-top">
         <div>
-          <p className="page-eyebrow form-eyebrow">{isNew ? 'A new page for your cookbook' : 'Editing your recipe'}</p>
           <h2>{isNew ? 'Log a recipe' : 'Edit recipe'}</h2>
-          <p className="muted form-sub">
-            {isNew ? 'Capture it while it’s fresh. You can always add details later.' : 'Change anything and save.'}
-          </p>
         </div>
         <div className="detail-actions">
           <button type="button" className="ghost" onClick={onCancel}>

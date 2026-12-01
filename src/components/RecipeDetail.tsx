@@ -14,7 +14,7 @@ import type { Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
 import { formatDate } from '../lib/dates'
-import { scaleIngredient } from '../lib/ingredients'
+import { formatQuantity, parseIngredient, scaleIngredient } from '../lib/ingredients'
 import { effortLabel, totalMinutes } from '../lib/recipe'
 import { avoidWarnings, coverPhoto, useRecipeStats } from '../lib/derived'
 import { CookHistory } from './CookLog'
@@ -26,6 +26,17 @@ interface Props {
   recipe: Recipe
   onBack: () => void
   onEdit: () => void
+}
+
+type Tab = 'ingredients' | 'steps' | 'nutrition' | 'history'
+
+/** An ingredient line split into the amount ("1 cup") and the rest, for the two-column list on phones. */
+function splitAmount(line: string): { amount: string; name: string } {
+  const p = parseIngredient(line)
+  const quantity = p.quantityMax ?? p.quantity
+  if (quantity == null) return { amount: '', name: line }
+  const amount = `${p.quantity != null && p.quantityMax != null ? `${formatQuantity(p.quantity)}–` : ''}${formatQuantity(quantity)}${p.unit ? ` ${p.unit === 'cup' && quantity > 1 ? 'cups' : p.unit}` : ''}`
+  return { amount, name: p.name || line }
 }
 
 export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
@@ -41,6 +52,14 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
 
   const total = totalMinutes(recipe)
   const twoColumns = recipe.steps.length > 0 || !!recipe.notes
+  const tabs: { id: Tab; label: string }[] = [
+    ...(recipe.ingredients.length > 0 ? [{ id: 'ingredients' as const, label: 'Ingredients' }] : []),
+    ...(twoColumns ? [{ id: 'steps' as const, label: 'Steps' }] : []),
+    { id: 'nutrition', label: 'Nutrition' },
+    { id: 'history', label: 'History' },
+  ]
+  const [chosen, setChosen] = useState<Tab>(tabs[0].id)
+  const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0].id
   const warnings = avoidWarnings([recipe.name, ...recipe.ingredients], data.members)
   const scaled = recipe.ingredients.map((l) => scaleIngredient(l, factor))
 
@@ -85,7 +104,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
   const ratingLabel = rating == null ? '' : RATING_LABELS[Math.round(rating)]
 
   return (
-    <article className="detail">
+    <article className="detail" data-tab={tab}>
       <header className="detail-top">
         <div>
           <nav className="crumbs" aria-label="Breadcrumb">
@@ -172,11 +191,26 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
         </section>
       </div>
 
-      {/* Body: what you cook with on the left, how it turned out on the right */}
+      {/* Phones only: one section at a time, so the page is not one long scroll */}
+      <div className="detail-tabs" role="tablist" aria-label="Recipe sections">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? 'on' : ''}
+            onClick={() => setChosen(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* Body: ingredients (and history) on the left, method and notes on the right. With neither method nor notes
           there is nothing for a right column, so it becomes one full-width column and nothing is left empty. */}
       <div className={`detail-body ${twoColumns ? '' : 'single'}`}>
-        <div className="detail-col">
+        <div className="detail-col" data-panel="ingredients">
           {recipe.ingredients.length > 0 && (
             <section className="card ingredients-card">
               <div className="section-head">
@@ -199,14 +233,18 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
                 </div>
               </div>
               <ul className="ingredients">
-                {scaled.map((line, idx) => (
-                  <li key={idx}>
-                    <label>
-                      <input type="checkbox" />
-                      <span>{line}</span>
-                    </label>
-                  </li>
-                ))}
+                {scaled.map((line, idx) => {
+                  const { amount, name } = splitAmount(line)
+                  return (
+                    <li key={idx}>
+                      <label>
+                        <input type="checkbox" />
+                        <span className="ing-name">{name}</span>
+                        {amount && <span className="ing-amt">{amount}</span>}
+                      </label>
+                    </li>
+                  )
+                })}
               </ul>
               <button className="link-btn" onClick={copyIngredients}>
                 <Copy size={14} aria-hidden /> Copy ingredients
@@ -216,7 +254,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
         </div>
 
         {twoColumns && (
-          <div className="detail-col">
+          <div className="detail-col" data-panel="steps">
           {recipe.steps.length > 0 && (
             <section className="card method">
               <h3>Method</h3>
@@ -243,10 +281,12 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
         )}
       </div>
 
-      <NutritionOverview ingredients={recipe.ingredients} servings={recipe.servings} tags={recipe.tags} />
+      <div data-panel="nutrition">
+        <NutritionOverview ingredients={recipe.ingredients} servings={recipe.servings} tags={recipe.tags} />
+      </div>
 
       {/* Rarely needed, so it sits at the bottom and stays closed until you ask for it */}
-      <section className="card history-card">
+      <section className="card history-card" data-panel="history">
         <button
           type="button"
           className="history-toggle"
@@ -260,11 +300,9 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
           </span>
           <ChevronDown size={18} aria-hidden className={historyOpen ? 'up' : ''} />
         </button>
-        {historyOpen && (
-          <div id="cook-history">
-            <CookHistory cooks={cooks} />
-          </div>
-        )}
+        <div id="cook-history" hidden={!historyOpen}>
+          <CookHistory cooks={cooks} />
+        </div>
       </section>
 
       <button className="ghost danger small delete-btn" onClick={remove}>

@@ -2479,16 +2479,6 @@ button svg {
 
 /* ---------- Log a recipe: numbered sections, labelled fields ---------- */
 
-.form-eyebrow {
-  margin: 0 0 0.3rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.form-sub {
-  margin: 0.2rem 0 0;
-  font-size: 0.95rem;
-}
 .form-section {
   padding: 1.4rem 1.5rem 1.5rem;
   display: flex;
@@ -3643,5 +3633,121 @@ button svg {
     padding: 0.4rem 0.5rem;
     font-size: 0;
     gap: 0;
+  }
+}
+
+/* Ingredient amount: reads "100 g rice" on a laptop, and sits in its own column on a phone */
+.ing-amt {
+  order: -1;
+  margin-right: -0.3rem;
+}
+.ingredients input:checked + .ing-name,
+.ingredients input:checked ~ .ing-amt {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.detail-tabs {
+  display: none;
+}
+@media (max-width: 760px) {
+  .detail-tabs {
+    display: flex;
+    gap: 0.25rem;
+    position: sticky;
+    top: 3.9rem;
+    z-index: 5;
+    margin: 0 0 1rem;
+    padding: 0.3rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: var(--shadow, 0 2px 8px rgba(60, 40, 20, 0.08));
+  }
+  .detail-tabs button {
+    flex: 1;
+    min-width: 0;
+    padding: 0.55rem 0.2rem;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .detail-tabs button:hover:not(:disabled) {
+    background: none;
+    color: var(--text);
+  }
+  .detail-tabs button.on,
+  .detail-tabs button.on:hover:not(:disabled) {
+    background: var(--accent);
+    color: #fff;
+  }
+  /* Show only the chosen section */
+  .detail [data-panel] {
+    display: none;
+  }
+  .detail[data-tab='ingredients'] [data-panel='ingredients'],
+  .detail[data-tab='steps'] [data-panel='steps'],
+  .detail[data-tab='nutrition'] [data-panel='nutrition'],
+  .detail[data-tab='history'] [data-panel='history'] {
+    display: block;
+  }
+  .detail-body {
+    display: block;
+  }
+  /* History: the list is the whole tab, so the open/close row is not needed */
+  .history-card {
+    margin-top: 0;
+  }
+  .history-toggle {
+    pointer-events: none;
+  }
+  .history-toggle svg {
+    display: none;
+  }
+  #cook-history[hidden] {
+    display: block;
+  }
+  /* Ingredients: name on the left, amount on the right */
+  .ingredients label {
+    flex: 1;
+    min-width: 0;
+  }
+  .ing-name {
+    flex: 1;
+    min-width: 0;
+  }
+  .ing-amt {
+    order: 2;
+    margin: 0 0 0 auto;
+    padding-left: 0.6rem;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+}
+.ingredients input[type='checkbox'] {
+  order: -2;
+}
+.detail-col > .notes-card {
+  margin-top: 1rem;
+}
+
+/* Phone: the form's title row (with Cancel and Save) stays at the top while you scroll */
+@media (max-width: 760px) {
+  .recipe-form > .detail-top {
+    position: sticky;
+    top: 3.9rem;
+    z-index: 6;
+    align-items: center;
+    margin: 0 -1rem 1rem;
+    padding: 0.6rem 1rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .recipe-form > .detail-top h2 {
+    margin: 0;
   }
 }
