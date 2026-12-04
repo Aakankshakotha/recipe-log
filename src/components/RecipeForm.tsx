@@ -1,25 +1,16 @@
 import { Check, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { MEAL_TYPES, type Effort, type MealEntry, type MealType, type Recipe } from '../types'
-import { newId, useStore } from '../store'
+import type { Effort, Recipe } from '../types'
+import { newId } from '../store'
 import { splitIngredientParts } from '../lib/ingredients'
 import { EFFORTS, totalMinutes } from '../lib/recipe'
-import { capitalize, formatDate, todayISO } from '../lib/dates'
 import { RATING_LABELS } from '../lib/rating'
 import { NutritionCheck } from './NutritionCheck'
 import { PhotoTile, Stars } from './ui'
 
-/** What the "How was it?" card records when a brand-new recipe is logged as eaten. */
-export interface LoggedMeal {
-  date: string
-  mealType: MealType
-  rating: number | null
-  notes: string
-}
-
 interface Props {
   initial?: Partial<Recipe>
-  onSave: (recipe: Recipe, logged?: LoggedMeal, rerated?: MealEntry) => void
+  onSave: (recipe: Recipe) => void
   onCancel: () => void
 }
 
@@ -33,14 +24,6 @@ const toNumber = (v: string) => (v.trim() === '' ? null : Number(v))
 
 const UNITS = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'clove', 'pinch', 'piece', 'slice', 'can', 'bunch', 'sprig']
 
-
-function guessMealType(category: string): MealType {
-  const c = category.toLowerCase()
-  if (/breakfast|brunch|pancake/.test(c)) return 'breakfast'
-  if (/lunch|salad|sandwich/.test(c)) return 'lunch'
-  if (/snack|dessert|baking/.test(c)) return 'snack'
-  return 'dinner'
-}
 
 /** A form card with a numbered heading, like "1  Photo & basics". */
 function Section({ n, title, action, children }: { n: number; title: string; action?: ReactNode; children: ReactNode }) {
@@ -62,7 +45,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
   const isNew = !initial?.id
   const [name, setName] = useState(initial?.name ?? '')
   const [category, setCategory] = useState(initial?.category ?? '')
-  const [date, setDate] = useState(todayISO())
   const [description, setDescription] = useState(initial?.description ?? '')
   const [prep, setPrep] = useState(initial?.prepMinutes?.toString() ?? '')
   const [cook, setCook] = useState(initial?.cookMinutes?.toString() ?? '')
@@ -76,17 +58,8 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
   const [pasted, setPasted] = useState('')
   const [steps, setSteps] = useState<string[]>(() => (initial?.steps?.length ? initial.steps : ['']))
   const [notes, setNotes] = useState(initial?.notes ?? '')
-  // A new recipe can also log a first cook: when, how it went, and a note about it
-  const { data } = useStore()
-  // When editing, the rating belongs to the latest cook; a recipe never cooked can log its first one here
-  const lastCook = isNew
-    ? undefined
-    : data.meals.filter((m) => m.recipeId === initial?.id).sort((a, b) => b.date.localeCompare(a.date))[0]
-  const [cooked, setCooked] = useState(isNew)
-  const [rating, setRating] = useState<number | null>(lastCook?.rating ?? null)
+  const [rating, setRating] = useState<number | null>(initial?.rating ?? null)
   const [photoId, setPhotoId] = useState<string | null>(initial?.photoId ?? null)
-  const [mealChoice, setMealChoice] = useState<MealType | ''>('')
-  const mealType = mealChoice || guessMealType(category)
 
   const setIngredient = (i: number, part: 0 | 1 | 2, value: string) =>
     setIngredients(ingredients.map((row, idx) => (idx === i ? (row.map((v, p) => (p === part ? value : v)) as [string, string, string]) : row)))
@@ -107,6 +80,7 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
       id: initial?.id ?? newId(),
       createdAt: initial?.createdAt ?? new Date().toISOString(),
       favorite: initial?.favorite ?? false,
+      rating,
       photoId,
       name: name.trim(),
       description: description.trim(),
@@ -120,11 +94,7 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
       tags: initial?.tags ?? [],
       notes: notes.trim(),
     }
-    onSave(
-      recipe,
-      !lastCook && cooked ? { date, mealType, rating, notes: '' } : undefined,
-      lastCook && rating !== lastCook.rating ? { ...lastCook, rating } : undefined,
-    )
+    onSave(recipe)
   }
 
   return (
@@ -179,18 +149,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
                 <span className="f-label">Category</span>
                 <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Dinner" list="categories" />
               </label>
-              {isNew && (
-                <div className="field">
-                  <span className="f-label">Meal type</span>
-                  <div className="seg-row" role="group" aria-label="Meal type">
-                    {MEAL_TYPES.map((t) => (
-                      <button type="button" key={t} className={mealType === t ? 'on' : ''} onClick={() => setMealChoice(t)}>
-                        {capitalize(t)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
           </Section>
@@ -350,42 +308,13 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Too salty, double the garlic…" />
             </label>
 
-            {lastCook && (
-              <div className="field">
-                <span className="f-label">Rating · cooked {formatDate(lastCook.date)}</span>
-                <span className="rate-inline">
-                  <Stars value={rating} onChange={setRating} />
-                  <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
-                </span>
-              </div>
-            )}
-
-            {!lastCook && (
-              <div className="cooked-block">
-                <label className="check-line">
-                  <input type="checkbox" checked={cooked} onChange={(e) => setCooked(e.target.checked)} />
-                  <span>
-                    <strong>I cooked this today</strong>
-                    <small>Adds it to the recipe's cook history. Untick to just save the recipe.</small>
-                  </span>
-                </label>
-                {cooked && (
-                  <div className="cook-fields">
-                    <label className="field">
-                      <span className="f-label">Cooked on</span>
-                      <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
-                    </label>
-                    <div className="field">
-                      <span className="f-label">Rating</span>
-                      <span className="rate-inline">
-                        <Stars value={rating} onChange={setRating} />
-                        <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <div className="field">
+              <span className="f-label">Rating</span>
+              <span className="rate-inline">
+                <Stars value={rating} onChange={setRating} />
+                <span className="muted small">{rating ? RATING_LABELS[rating] : 'Tap to rate'}</span>
+              </span>
+            </div>
           </Section>
         </div>
 

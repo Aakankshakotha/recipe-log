@@ -1,10 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, CalendarCheck, Heart, Plus, Scale, RotateCcw, Users } from 'lucide-react'
-import { MEAL_TYPES, type MealEntry, type MealType, type Recipe } from '../types'
+import { BookOpen, Heart, Plus, Scale, Star, Users } from 'lucide-react'
+import type { MealType, Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
-import { daysBetween, formatDate, fromISODate, mealTypeNow, todayISO } from '../lib/dates'
-import { coverPhoto, mealTitle, useRecipeStats, type RecipeStats } from '../lib/derived'
+import { formatDate, fromISODate, mealTypeNow, todayISO } from '../lib/dates'
 import { useFoodsVersion } from '../lib/useFoods'
 import { NUTRITION_FILTERS, analyseRecipe } from '../lib/nutrition'
 import { DishImage, Modal } from './ui'
@@ -27,19 +26,15 @@ export function TodayView() {
   const nav = useNav()
   const today = todayISO()
   const now = mealTypeNow()
-  const stats = useRecipeStats()
   const name = data.settings.name.trim()
 
-  const eaten = [...data.meals]
-    .sort((a, b) => b.date.localeCompare(a.date) || MEAL_TYPES.indexOf(b.mealType) - MEAL_TYPES.indexOf(a.mealType))
-  const latestWithPhoto = eaten.find((m) => m.photoId || data.recipes.find((r) => r.id === m.recipeId)?.photoId)
+  const latestWithPhoto = [...data.recipes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).find((r) => r.photoId)
 
-  const monthStart = today.slice(0, 8) + '01'
-  const cookedThisMonth = eaten.filter((m) => m.date >= monthStart && m.recipeId).length
-  const rated = eaten.filter((m) => m.rating != null)
-  const avgRating = rated.length ? rated.reduce((s, m) => s + m.rating!, 0) / rated.length : null
+  const rated = data.recipes.filter((r) => r.rating != null)
+  const avgRating = rated.length ? rated.reduce((s, r) => s + r.rating!, 0) / rated.length : null
+  const lovedCount = rated.filter((r) => r.rating! >= 4).length
 
-  const cookAgain = pickCookAgain(data.recipes, stats, today)
+  const cookAgain = pickCookAgain(data.recipes)
 
   const foodsVersion = useFoodsVersion()
   const analysis = useMemo(
@@ -53,27 +48,19 @@ export function TodayView() {
     count: [...analysis.values()].filter((n) => f.test(n)).length,
   }))
 
-  // The latest pictures from cooks (with or without a recipe) and from recipes' own photos, each shown once
+  // The latest recipe photos
   const [viewing, setViewing] = useState<{ photoId: string; name: string; date: string; note: string } | null>(null)
-  const photos = useMemo(() => {
-    const byId = new Map(data.recipes.map((r) => [r.id, r]))
-    const all: { photoId: string; recipeId: string | null; name: string; date: string; note: string }[] = []
-    for (const m of data.meals) {
-      if (!m.photoId) continue
-      const r = m.recipeId ? byId.get(m.recipeId) : undefined
-      all.push({ photoId: m.photoId, recipeId: r?.id ?? null, name: r?.name ?? (m.description || 'Meal'), date: m.date, note: m.notes })
-    }
-    for (const r of data.recipes) {
-      if (r.photoId) all.push({ photoId: r.photoId, recipeId: r.id, name: r.name, date: r.createdAt.slice(0, 10), note: '' })
-    }
-    const seen = new Set<string>()
-    return all
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter((p) => !seen.has(p.photoId) && seen.add(p.photoId))
-      .slice(0, 6)
-  }, [data.meals, data.recipes])
+  const photos = useMemo(
+    () =>
+      data.recipes
+        .filter((r) => r.photoId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 6)
+        .map((r) => ({ photoId: r.photoId!, recipeId: r.id, name: r.name, date: r.createdAt.slice(0, 10), note: '' })),
+    [data.recipes],
+  )
 
-  const isNewUser = data.recipes.length === 0 && data.meals.length === 0
+  const isNewUser = data.recipes.length === 0
 
   return (
     <section className="home">
@@ -87,7 +74,7 @@ export function TodayView() {
         </h1>
         {!isNewUser && (
           <p className="home-summary">
-            {data.recipes.length} recipe{data.recipes.length === 1 ? '' : 's'} · {cookedThisMonth} cooked this month
+            {data.recipes.length} recipe{data.recipes.length === 1 ? '' : 's'} 
             {avgRating != null && ` · ★ ${avgRating.toFixed(1)}`}
           </p>
         )}
@@ -104,7 +91,7 @@ export function TodayView() {
             </button>
           </div>
         </div>
-        <HeroImage meal={latestWithPhoto} fallbackName={cookAgain?.name ?? 'Dinner'} />
+        <HeroImage recipe={latestWithPhoto} fallbackName={cookAgain?.name ?? 'Dinner'} />
       </div>
 
       {isNewUser ? (
@@ -128,7 +115,7 @@ export function TodayView() {
         <div className="home-stats">
           <StatCard icon={<BookOpen size={19} />} value={String(data.recipes.length)} label="Total recipes" />
           <StatCard icon={<Heart size={19} />} value={String(data.recipes.filter((r) => r.favorite).length)} label="Favorites" />
-          <StatCard icon={<CalendarCheck size={19} />} value={String(cookedThisMonth)} label="Cooked this month" tone="green" />
+          <StatCard icon={<Star size={19} />} value={String(lovedCount)} label="Rated 4★ or more" tone="green" />
           <StatCard icon={<Scale size={19} />} value={String(balancedCount)} label="Balanced recipes" />
         </div>
       )}
@@ -183,12 +170,12 @@ export function TodayView() {
             <h2>Cook this again</h2>
           </div>
           <button className="recent-card cook-again-card" onClick={() => nav.openRecipe(cookAgain.id)}>
-            <DishImage photoId={coverPhoto(cookAgain, stats.get(cookAgain.id))} name={cookAgain.name} category={cookAgain.category} className="cook-again-img" />
+            <DishImage photoId={cookAgain.photoId} name={cookAgain.name} category={cookAgain.category} className="cook-again-img" />
             <span className="recent-body">
               <strong className="recent-title">{cookAgain.name}</strong>
               <span className="recent-meta">
                 <span>
-                  <RotateCcw size={13} aria-hidden /> Last cooked {formatDate(stats.get(cookAgain.id)!.lastCooked!)}
+                  <Star size={13} aria-hidden /> {cookAgain.rating != null ? `Rated ${cookAgain.rating}★` : 'A favorite'}
                 </span>
               </span>
             </span>
@@ -213,31 +200,14 @@ function StatCard({ icon, value, label, tone }: { icon: ReactNode; value: string
   )
 }
 
-function HeroImage({ meal, fallbackName }: { meal: MealEntry | undefined; fallbackName: string }) {
-  const { data } = useStore()
-  const recipe = meal && data.recipes.find((r) => r.id === meal.recipeId)
-  const name = meal ? mealTitle(meal, data) : fallbackName
-  return (
-    <DishImage
-      photoId={meal?.photoId ?? recipe?.photoId}
-      name={name}
-      category={recipe?.category}
-      className="hero-img"
-    />
-  )
+function HeroImage({ recipe, fallbackName }: { recipe: Recipe | undefined; fallbackName: string }) {
+  return <DishImage photoId={recipe?.photoId} name={recipe?.name ?? fallbackName} category={recipe?.category} className="hero-img" />
 }
 
-/** A recipe worth making again: favorites and well-rated dishes you haven't had for a while. */
-function pickCookAgain(recipes: Recipe[], stats: Map<string, RecipeStats>, today: string): Recipe | undefined {
+/** A recipe worth making again: your favorites and the best rated. */
+function pickCookAgain(recipes: Recipe[]): Recipe | undefined {
   return recipes
-    .filter((r) => {
-      const last = stats.get(r.id)?.lastCooked
-      return !!last && daysBetween(last, today) >= 7
-    })
-    .map((r) => {
-      const s = stats.get(r.id)!
-      const since = s.lastCooked ? daysBetween(s.lastCooked, today) : 0
-      return { r, score: (r.favorite ? 30 : 0) + (s.avgRating ?? 3) * 5 + Math.min(since, 30) }
-    })
-    .sort((a, b) => b.score - a.score)[0]?.r
+    .filter((r) => r.favorite || (r.rating ?? 0) >= 4)
+    .map((r) => ({ r, score: (r.favorite ? 30 : 0) + (r.rating ?? 3) * 5 }))
+    .sort((a, b) => b.score - a.score || a.r.name.localeCompare(b.r.name))[0]?.r
 }

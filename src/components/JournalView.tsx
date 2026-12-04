@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react'
 import type { Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
-import { useRecipeStats } from '../lib/derived'
 import { useFoodsVersion } from '../lib/useFoods'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDetail } from './RecipeDetail'
@@ -23,14 +22,13 @@ interface Props {
   onFormDone?: () => void
 }
 
-type Sort = 'recent' | 'rating' | 'most' | 'name'
+type Sort = 'recent' | 'rating' | 'name'
 
-/** A photo gallery of recipes, most recently cooked first. Also hosts the recipe page and the log form. */
+/** A photo gallery of recipes, newest first. Also hosts the recipe page and the log form. */
 export function JournalView({ title, openId, setOpenId, onlyFavorites, startInForm, initialNutrition, onFormDone }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
-  const stats = useRecipeStats()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState<Sort>('recent')
@@ -56,14 +54,11 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
 
   const entries = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const last = (r: Recipe) => stats.get(r.id)?.lastCooked ?? ''
-    const rating = (r: Recipe) => stats.get(r.id)?.avgRating ?? 0
-    const count = (r: Recipe) => stats.get(r.id)?.timesCooked ?? 0
+    const rating = (r: Recipe) => r.rating ?? 0
     const byName = (a: Recipe, b: Recipe) => a.name.localeCompare(b.name)
     const sorters: Record<Sort, (a: Recipe, b: Recipe) => number> = {
-      recent: (a, b) => last(b).localeCompare(last(a)) || byName(a, b),
+      recent: (a, b) => b.createdAt.localeCompare(a.createdAt) || byName(a, b),
       rating: (a, b) => rating(b) - rating(a) || byName(a, b),
-      most: (a, b) => count(b) - count(a) || byName(a, b),
       name: byName,
     }
     return scoped
@@ -71,7 +66,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
       .filter((r) => !nutrition || NUTRITION_FILTERS.find((f) => f.key === nutrition)!.test(analysis.get(r.id)!))
       .filter((r) => !q || r.name.toLowerCase().includes(q))
       .sort(sorters[sort])
-  }, [scoped, stats, query, category, sort, nutrition, analysis])
+  }, [scoped, query, category, sort, nutrition, analysis])
 
   const closeForm = () => {
     setEditing(null)
@@ -89,10 +84,8 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
         <RecipeForm
           initial={editing}
           onCancel={closeForm}
-          onSave={(r, logged, rerated) => {
+          onSave={(r) => {
             store.upsert('recipes', r)
-            if (logged) store.logCooked(r.id, logged)
-            if (rerated) store.upsert('meals', rerated)
             closeForm()
             setOpenId(r.id)
             nav.toast('Recipe saved')
@@ -139,7 +132,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
             <option value="recent">Recent</option>
             <option value="rating">Top rated</option>
-            <option value="most">Most cooked</option>
             <option value="name">A–Z</option>
           </select>
           <button
@@ -199,7 +191,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
         <ul className="grid journal-grid">
           {entries.map((r) => (
             <li key={r.id}>
-              <RecipeCard recipe={r} stats={stats.get(r.id)} nutrition={analysis.get(r.id)!} onOpen={() => setOpenId(r.id)} />
+              <RecipeCard recipe={r} nutrition={analysis.get(r.id)!} onOpen={() => setOpenId(r.id)} />
             </li>
           ))}
         </ul>

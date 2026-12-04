@@ -4,12 +4,11 @@ import type {
   CollectionKey,
   ItemOf,
   MealEntry,
-  MealType,
   Recipe,
   Settings,
 } from './types'
+import { todayISO } from './lib/dates'
 import { blobToDataURL, dataURLToBlob, deleteImage, getImage, saveImage } from './lib/images'
-import { mealTypeNow, todayISO } from './lib/dates'
 
 const STORAGE_KEY = 'recipe-log:v1'
 
@@ -26,6 +25,17 @@ const isLoggedCook = (m: Partial<MealEntry>) => {
   return old.status !== 'planned' && !old.leftoverId
 }
 
+/** Cook history is gone: a recipe keeps its average rating, and its latest cook photo if it has none of its own. */
+function fromOldCooks(x: Saved<Recipe>, cooks: Partial<MealEntry>[]) {
+  const mine = cooks.filter((m) => m.recipeId === x.id)
+  const ratings = mine.map((m) => m.rating).filter((n): n is number => n != null)
+  const photo = mine.filter((m) => m.photoId).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0]?.photoId
+  return {
+    rating: x.rating !== undefined ? x.rating : ratings.length ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null,
+    photoId: x.photoId ?? photo ?? null,
+  }
+}
+
 /** Cooking-journal notes now live in the recipe's notes, one dated line each. */
 function withOldJournal(notes: string | undefined, journal: { date: string; text: string }[] = []): string {
   return [notes ?? '', ...journal.map((j) => `${j.date}: ${j.text}`)].filter(Boolean).join('\n')
@@ -33,6 +43,7 @@ function withOldJournal(notes: string | undefined, journal: { date: string; text
 
 export function normalize(raw: Saved<AppData> | null | undefined): AppData {
   const r = raw ?? {}
+  const oldCooks = (r.meals ?? []).filter(isLoggedCook)
   return {
     recipes: (r.recipes ?? []).map(({ journal, ...x }: Saved<Recipe> & { journal?: { date: string; text: string }[] }) =>
         ({
@@ -47,9 +58,9 @@ export function normalize(raw: Saved<AppData> | null | undefined): AppData {
           steps: [],
           tags: [],
           favorite: false,
-          photoId: null,
           createdAt: new Date().toISOString(),
           ...x,
+          ...fromOldCooks(x, oldCooks),
           notes: withOldJournal(x.notes, journal),
         }) as Recipe,
     ),
@@ -145,28 +156,6 @@ export function useAppData() {
     })
   }
 
-  const deleteMeal = (meal: MealEntry) => {
-    if (meal.photoId) deleteImage(meal.photoId)
-    remove('meals', meal.id)
-  }
-
-  /** Records one cook of a recipe: when, how it went, and an optional note or photo. */
-  const logCooked = (
-    recipeId: string,
-    cook: { date?: string; mealType?: MealType; rating?: number | null; notes?: string; photoId?: string | null } = {},
-  ) =>
-    upsert('meals', {
-      id: newId(),
-      date: cook.date ?? todayISO(),
-      mealType: cook.mealType ?? mealTypeNow(),
-      recipeId,
-      description: '',
-      rating: cook.rating ?? null,
-      notes: cook.notes?.trim() ?? '',
-      photoId: cook.photoId ?? null,
-      eatenBy: data.members.map((m) => m.id),
-    })
-
   const replaceAll = (next: AppData) => setData(next)
 
   /** For sync: changes arriving from another device. */
@@ -179,8 +168,6 @@ export function useAppData() {
     remove,
     updateSettings,
     deleteRecipe,
-    deleteMeal,
-    logCooked,
     replaceAll,
     applyRemoteData,
   }

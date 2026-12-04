@@ -69,7 +69,7 @@ function Family() {
         <Users size={18} aria-hidden /> Family
       </h3>
       <p className="muted small">
-        Add who you cook for and what each person can't or won't eat. You'll get a warning on recipes and meals
+        Add who you cook for and what each person can't or won't eat. You'll get a warning on recipes
         that contain those foods. Group words work too: <em>nuts, dairy, gluten, egg, shellfish, meat, non-veg,
         onion garlic</em>.
       </p>
@@ -120,7 +120,7 @@ function Backup() {
   const nav = useNav()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const { recipes, meals } = store.data
+  const { recipes } = store.data
 
   const restore = async (file: File | undefined) => {
     if (!file) return
@@ -143,7 +143,7 @@ function Backup() {
         <HardDrive size={18} aria-hidden /> Backup
       </h3>
       <p className="muted small">
-        Everything is saved in this browser only ({recipes.length} recipes, {meals.length} meals). Download a backup
+        Everything is saved in this browser only ({recipes.length} recipes). Download a backup
         now and then — it includes photos — and use it to restore or move to another device.
       </p>
       <div className="row-actions">
@@ -232,7 +232,7 @@ function SyncSettings() {
           </p>
           {state.notice && <p className="nutri-unknown">{state.notice}</p>}
           <p className="muted small">
-            Your recipes, cooks, family members and photos are kept in your account and shared with every device you sign
+            Your recipes, family members and photos are kept in your account and shared with every device you sign
             in on. Only people with this login can see them. Theme and your API key stay on this device.
           </p>
           <div className="row-actions">
@@ -303,7 +303,6 @@ function PhotoCheck() {
   const missing = used.filter((id) => !has.has(id))
   const unattached = stored.filter((id) => !used.includes(id))
   const recipePhotos = data.recipes.filter((r) => r.photoId).length
-  const cookPhotos = data.meals.filter((m) => m.photoId).length
 
   return (
     <div className="card">
@@ -315,7 +314,7 @@ function PhotoCheck() {
           Pictures stored in this browser: <strong>{stored.length}</strong>
         </li>
         <li>
-          Recipes with a photo: <strong>{recipePhotos}</strong> · cooks and meals with a photo: <strong>{cookPhotos}</strong>
+          Recipes with a photo: <strong>{recipePhotos}</strong>
         </li>
         <li>
           Of those, picture file found: <strong>{used.length - missing.length}</strong> of <strong>{used.length}</strong>

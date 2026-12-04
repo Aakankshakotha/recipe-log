@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   ChevronRight,
   Copy,
   Heart,
@@ -13,11 +12,9 @@ import { useState } from 'react'
 import type { Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
-import { formatDate } from '../lib/dates'
 import { formatQuantity, parseIngredient, scaleIngredient } from '../lib/ingredients'
 import { effortLabel, totalMinutes } from '../lib/recipe'
-import { avoidWarnings, coverPhoto, useRecipeStats } from '../lib/derived'
-import { CookHistory } from './CookLog'
+import { avoidWarnings } from '../lib/derived'
 import { NutritionOverview } from './NutritionOverview'
 import { RATING_LABELS } from '../lib/rating'
 import { DishImage } from './ui'
@@ -28,7 +25,7 @@ interface Props {
   onEdit: () => void
 }
 
-type Tab = 'ingredients' | 'steps' | 'nutrition' | 'history'
+type Tab = 'ingredients' | 'steps' | 'nutrition'
 
 /** An ingredient line split into the amount ("1 cup") and the rest, for the two-column list on phones. */
 function splitAmount(line: string): { amount: string; name: string } {
@@ -43,11 +40,8 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
-  const stats = useRecipeStats().get(recipe.id)
-  const cooks = data.meals.filter((m) => m.recipeId === recipe.id).sort((a, b) => b.date.localeCompare(a.date))
   const base = recipe.servings ?? 0
   const [servings, setServings] = useState(base || 1)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const factor = base ? servings / base : servings
 
   const total = totalMinutes(recipe)
@@ -56,7 +50,6 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
     ...(recipe.ingredients.length > 0 ? [{ id: 'ingredients' as const, label: 'Ingredients' }] : []),
     ...(twoColumns ? [{ id: 'steps' as const, label: 'Steps' }] : []),
     { id: 'nutrition', label: 'Nutrition' },
-    { id: 'history', label: 'History' },
   ]
   const [chosen, setChosen] = useState<Tab>(tabs[0].id)
   const tab = tabs.some((t) => t.id === chosen) ? chosen : tabs[0].id
@@ -94,13 +87,13 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
   }
 
   const remove = () => {
-    if (confirm(`Delete “${recipe.name}” and its ${cooks.length} logged cook${cooks.length === 1 ? '' : 's'}?`)) {
+    if (confirm(`Delete “${recipe.name}”?`)) {
       store.deleteRecipe(recipe)
       onBack()
     }
   }
 
-  const rating = stats?.avgRating ?? null
+  const rating = recipe.rating
   const ratingLabel = rating == null ? '' : RATING_LABELS[Math.round(rating)]
 
   return (
@@ -141,7 +134,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
 
       {/* Hero: the photo and the summary side by side, the same height */}
       <div className="detail-hero">
-        <DishImage photoId={coverPhoto(recipe, stats)} name={recipe.name} category={recipe.category} className="detail-photo" />
+        <DishImage photoId={recipe.photoId} name={recipe.name} category={recipe.category} className="detail-photo" />
 
         <section className="card summary-card">
           <div className="stat-strip">
@@ -154,10 +147,6 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
             <div>
               <strong>{recipe.servings ?? '–'}</strong>
               <span>Serves</span>
-            </div>
-            <div>
-              <strong>{stats?.lastCooked ? formatDate(stats.lastCooked) : '–'}</strong>
-              <span>Last cooked</span>
             </div>
           </div>
           {recipe.prepMinutes != null && recipe.cookMinutes != null && (
@@ -202,7 +191,7 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
         ))}
       </div>
 
-      {/* Body: ingredients (and history) on the left, method and notes on the right. With neither method nor notes
+      {/* Body: ingredients on the left, method and notes on the right. With neither method nor notes
           there is nothing for a right column, so it becomes one full-width column and nothing is left empty. */}
       <div className={`detail-body ${twoColumns ? '' : 'single'}`}>
         <div className="detail-col" data-panel="ingredients">
@@ -279,26 +268,6 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
       <div data-panel="nutrition">
         <NutritionOverview ingredients={recipe.ingredients} servings={recipe.servings} tags={recipe.tags} />
       </div>
-
-      {/* Rarely needed, so it sits at the bottom and stays closed until you ask for it */}
-      <section className="card history-card" data-panel="history">
-        <button
-          type="button"
-          className="history-toggle"
-          aria-expanded={historyOpen}
-          aria-controls="cook-history"
-          onClick={() => setHistoryOpen(!historyOpen)}
-        >
-          <h3>Cook history</h3>
-          <span className="muted small">
-            {cooks.length ? `Cooked ${cooks.length} time${cooks.length === 1 ? '' : 's'}` : 'Not cooked yet'}
-          </span>
-          <ChevronDown size={18} aria-hidden className={historyOpen ? 'up' : ''} />
-        </button>
-        <div id="cook-history" hidden={!historyOpen}>
-          <CookHistory cooks={cooks} />
-        </div>
-      </section>
 
       <button className="ghost danger small delete-btn" onClick={remove}>
         Delete recipe

@@ -18,6 +18,7 @@ export interface Recipe {
   notes: string
   tags: string[]
   favorite: boolean
+  rating: number | null // 1-5
   photoId: string | null
   createdAt: string
 }

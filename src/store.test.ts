@@ -23,3 +23,18 @@ describe('normalize (older saves)', () => {
     expect(data.meals.map((m) => m.id)).toEqual(['a'])
   })
 })
+
+describe('normalize: old cook history', () => {
+  it('turns a recipe\'s cook ratings into one rating and keeps the latest cook photo', () => {
+    const data = normalize({
+      recipes: [{ id: 'r1', name: 'Dal' }, { id: 'r2', name: 'Soup', rating: 5, photoId: 'own' }],
+      meals: [
+        { id: 'm1', recipeId: 'r1', date: '2026-01-01', rating: 3, photoId: 'old' },
+        { id: 'm2', recipeId: 'r1', date: '2026-02-01', rating: 4, photoId: 'new' },
+        { id: 'm3', recipeId: 'r2', date: '2026-02-01', rating: 1, photoId: 'x' },
+      ],
+    })
+    expect(data.recipes[0]).toMatchObject({ rating: 4, photoId: 'new' })
+    expect(data.recipes[1]).toMatchObject({ rating: 5, photoId: 'own' })
+  })
+})
