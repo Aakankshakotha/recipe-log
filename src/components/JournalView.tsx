@@ -36,7 +36,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState<Sort>('recent')
-  const [notCooked, setNotCooked] = useState(false)
   const [nutrition, setNutrition] = useState<NutritionFilter | ''>(initialNutrition ?? '')
   const [editing, setEditing] = useState<Partial<Recipe> | null>(startInForm ? {} : null)
   const [showFilters, setShowFilters] = useState(false)
@@ -71,11 +70,10 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     }
     return scoped
       .filter((r) => !category || r.category === category)
-      .filter((r) => !notCooked || !stats.has(r.id))
       .filter((r) => !nutrition || NUTRITION_FILTERS.find((f) => f.key === nutrition)!.test(analysis.get(r.id)!))
       .filter((r) => !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)))
       .sort(sorters[sort])
-  }, [scoped, stats, query, category, sort, notCooked, nutrition, analysis])
+  }, [scoped, stats, query, category, sort, nutrition, analysis])
 
   const closeForm = () => {
     setEditing(null)
@@ -117,7 +115,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     )
   }
 
-  const filtering = !!query || !!category || notCooked || !!nutrition
+  const filtering = !!query || !!category || !!nutrition
 
   return (
     <section>
@@ -152,7 +150,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
           </select>
           <button
             type="button"
-            className={`ghost icon-only filters-toggle ${showFilters || nutrition || notCooked ? 'on' : ''}`}
+            className={`ghost icon-only filters-toggle ${showFilters || nutrition ? 'on' : ''}`}
             aria-label="More filters"
             aria-expanded={showFilters}
             onClick={() => setShowFilters(!showFilters)}
@@ -169,9 +167,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
               {c || 'All'}
             </button>
           ))}
-          <button className={`chip not-cooked-chip ${notCooked ? 'on' : ''}`} onClick={() => setNotCooked(!notCooked)}>
-            Not cooked yet
-          </button>
         </div>
       )}
 

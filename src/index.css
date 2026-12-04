@@ -290,12 +290,14 @@ input.tiny {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
-.chip.on {
+.chip.on,
+.chip.on:hover:not(:disabled) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.chip.on.danger {
+.chip.on.danger,
+.chip.on.danger:hover:not(:disabled) {
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
