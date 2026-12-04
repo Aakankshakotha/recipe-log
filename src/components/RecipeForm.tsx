@@ -321,11 +321,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
                 </div>
               </div>
             )}
-            <datalist id="units">
-              {UNITS.map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
             <div className="ingredient-head" aria-hidden>
               <span>Qty</span>
               <span>Unit</span>
@@ -335,7 +330,14 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
               {ingredients.map(([qty, unit, item], i) => (
                 <div key={i} className="ingredient-row">
                   <input value={qty} onChange={(e) => setIngredient(i, 0, e.target.value)} placeholder="250" aria-label="Quantity" inputMode="decimal" />
-                  <input value={unit} onChange={(e) => setIngredient(i, 1, e.target.value)} placeholder="g" aria-label="Unit" list="units" />
+                  <select value={unit} onChange={(e) => setIngredient(i, 1, e.target.value)} aria-label="Unit">
+                    <option value="">–</option>
+                    {(UNITS.includes(unit) || !unit ? UNITS : [unit, ...UNITS]).map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
                   <input value={item} onChange={(e) => setIngredient(i, 2, e.target.value)} placeholder="Ingredient" aria-label="Ingredient" />
                   {ingredients.length > 1 && (
                     <button

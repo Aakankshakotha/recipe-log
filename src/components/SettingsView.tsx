@@ -1,4 +1,4 @@
-import { Cloud, Download, HardDrive, Palette, Salad, Sparkles, Upload, Users } from 'lucide-react'
+import { Cloud, Download, HardDrive, Palette, Salad, Upload, Users } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Member, Theme } from '../types'
 import { exportBackup, newId, readBackup, useStore } from '../store'
@@ -17,7 +17,6 @@ export function SettingsView() {
       <Appearance />
       <SyncSettings />
       <Family />
-      <AiSettings />
       <Backup />
       <FoodList />
       <PhotoCheck />
@@ -113,49 +112,6 @@ function MemberRow({ member }: { member: Member }) {
         ✕
       </button>
     </li>
-  )
-}
-
-function AiSettings() {
-  const store = useStore()
-  const key = store.data.settings.anthropicApiKey
-  const [draft, setDraft] = useState(key)
-  const [show, setShow] = useState(false)
-
-  return (
-    <div className="card">
-      <h3 className="settings-title">
-        <Sparkles size={18} aria-hidden /> AI recipe import
-      </h3>
-      <p className="muted small">
-        Turn a photo of a cookbook page, a handwritten card or pasted text into a recipe. Uses Claude with your own
-        Anthropic API key (get one at{' '}
-        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
-          console.anthropic.com
-        </a>
-        ; each import costs about a cent). The key is stored only in this browser and is never included in backups.
-      </p>
-      <div className="inline-form">
-        <input
-          type={show ? 'text' : 'password'}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="sk-ant-…"
-          autoComplete="off"
-        />
-        <button type="button" className="ghost small" onClick={() => setShow(!show)}>
-          {show ? 'Hide' : 'Show'}
-        </button>
-        <button
-          type="button"
-          disabled={draft.trim() === key}
-          onClick={() => store.updateSettings({ anthropicApiKey: draft.trim() })}
-        >
-          Save
-        </button>
-      </div>
-      {key && <p className="small good-text">✓ Key saved</p>}
-    </div>
   )
 }
 

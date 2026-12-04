@@ -1881,11 +1881,11 @@ button svg {
   align-items: center;
   gap: 0.5rem;
 }
-.ingredient-row > input:first-child {
+.ingredient-row > :first-child {
   flex: 0 0 5.5rem;
   min-width: 0;
 }
-.ingredient-row > input:nth-child(2),
+.ingredient-row > :nth-child(2),
 .step-row > input {
   flex: 1;
   min-width: 0;
@@ -2311,15 +2311,15 @@ button svg {
 .paste-box {
   margin-top: 0.7rem;
 }
-.ingredient-row > input:nth-child(2) {
+.ingredient-row > :nth-child(2) {
   flex: 0 0 5.5rem;
   min-width: 0;
 }
-.ingredient-row > input:nth-child(3) {
+.ingredient-row > :nth-child(3) {
   flex: 1;
   min-width: 0;
 }
-.ingredient-row > input:first-child {
+.ingredient-row > :first-child {
   flex: 0 0 4.2rem;
 }
 @media (max-width: 560px) {
@@ -2700,11 +2700,11 @@ button svg {
 }
 
 @media (max-width: 560px) {
-  .ingredient-row > input:first-child,
+  .ingredient-row > :first-child,
   .ingredient-head span:nth-child(1) {
     flex: 0 0 3.2rem;
   }
-  .ingredient-row > input:nth-child(2),
+  .ingredient-row > :nth-child(2),
   .ingredient-head span:nth-child(2) {
     flex: 0 0 3.8rem;
   }
@@ -3750,4 +3750,90 @@ button svg {
   .recipe-form > .detail-top h2 {
     margin: 0;
   }
+}
+
+/* Journal controls on a phone: icon-only actions on the title row, one search row, nutrition filters on demand */
+.filters-toggle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .page-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .page-head .page-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .page-head .toolbar-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    margin-left: 0;
+  }
+  .page-head .toolbar-actions button {
+    padding: 0.5rem 0.6rem;
+  }
+  .page-head .btn-label {
+    display: none;
+  }
+  .toolbar select {
+    flex: none;
+    width: 7.2rem;
+    font-size: 0.88rem;
+    padding-inline: 0.7rem 0.4rem;
+  }
+  .filters-toggle {
+    display: inline-flex;
+    flex: none;
+    padding: 0.6rem 0.7rem;
+  }
+  .nutrition-filters {
+    display: none;
+  }
+  .nutrition-filters.open {
+    display: flex;
+  }
+  .journal-filters .chip {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* Journal toolbar: the sort menu gets its own arrow, and everything in the row is the same height */
+.toolbar select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a6c62' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+}
+.toolbar .search,
+.toolbar select,
+.toolbar .filters-toggle {
+  height: 2.75rem;
+  box-sizing: border-box;
+}
+@media (max-width: 760px) {
+  .toolbar select {
+    width: 7rem;
+    padding-left: 0.8rem;
+    padding-right: 2rem;
+  }
+  .toolbar .filters-toggle {
+    width: 2.75rem;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+  }
+}
+
+button.filters-toggle.on,
+button.filters-toggle.on:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }

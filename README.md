@@ -8,9 +8,9 @@ Built with React + TypeScript + Vite. There's no server: everything is stored in
 
 **Home**: a greeting, your recent cooks, a few stats, and a shortcut to log your next recipe.
 
-**Journal**: a photo gallery of your recipes, filterable by category, searchable, and sortable by recently cooked, highest rated, most cooked or A–Z. 🎲 *Surprise me* picks one, favoring favorites and recipes you haven't made in a while. **Favorites** and **Collections** (recipes grouped by tag) are shortcuts into the same gallery.
+**Journal**: a photo gallery of your recipes, filterable by category, searchable, and sortable by recently cooked, highest rated, most cooked or A–Z. **Favorites** and **Collections** (recipes grouped by tag) are shortcuts into the same gallery.
 
-**Log a recipe**: add a photo, name, time and servings, then ingredients, method steps, a rating and a note. A live preview shows how the card will look. Saving also records your first cook. You can also ✨ import from a photo (cookbook page, handwritten card) or pasted text using Claude (needs your own API key).
+**Log a recipe**: add a photo, name, time and servings, then ingredients, method steps, a rating and a note. A live preview shows how the card will look. Saving also records your first cook.
 
 **A recipe page**
 - Ingredients with checkboxes and a serving scaler that rounds to sensible kitchen amounts; copy them or share the whole recipe
@@ -100,10 +100,6 @@ Then open the URL it prints (usually http://localhost:5173).
 | `npm run preview` | Serve the production build (offline/install support only works here, not in dev) |
 | `npm test` | Unit tests for the ingredient parser, scaler, allergy matching and loading older saves |
 | `npm run lint` | Lint |
-
-## AI import
-
-Recipe import calls the Claude API (`claude-opus-5-5`) straight from the browser with an Anthropic API key you paste in Settings. The key stays in that browser's storage and is left out of backups. Each import costs roughly a cent.
 
 ## Data & privacy
 

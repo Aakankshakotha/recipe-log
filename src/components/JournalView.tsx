@@ -1,14 +1,12 @@
-import { Layers, NotebookPen, Plus, Search, Shuffle, Sparkles } from 'lucide-react'
+import { Layers, NotebookPen, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Recipe } from '../types'
 import { useStore } from '../store'
 import { useNav } from '../nav'
-import { daysBetween, todayISO } from '../lib/dates'
 import { useRecipeStats } from '../lib/derived'
 import { useFoodsVersion } from '../lib/useFoods'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDetail } from './RecipeDetail'
-import { ImportRecipe } from './ImportRecipe'
 import { NUTRITION_FILTERS, analyseRecipe, type NutritionFilter } from '../lib/nutrition'
 import { RecipeCard } from './RecipeCard'
 import { Empty } from './ui'
@@ -41,7 +39,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
   const [notCooked, setNotCooked] = useState(false)
   const [nutrition, setNutrition] = useState<NutritionFilter | ''>(initialNutrition ?? '')
   const [editing, setEditing] = useState<Partial<Recipe> | null>(startInForm ? {} : null)
-  const [importing, setImporting] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
 
   const scoped = useMemo(
     () => data.recipes.filter((r) => (!onlyFavorites || r.favorite) && (!tag || r.tags.includes(tag))),
@@ -78,19 +76,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
       .filter((r) => !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)))
       .sort(sorters[sort])
   }, [scoped, stats, query, category, sort, notCooked, nutrition, analysis])
-
-  const surpriseMe = () => {
-    // Weighted toward favorites and recipes not cooked for a while
-    const pool = entries.length ? entries : scoped
-    const weights = pool.map((r) => {
-      const last = stats.get(r.id)?.lastCooked
-      const daysSince = last ? daysBetween(last, todayISO()) : 60
-      return (r.favorite ? 2 : 1) * Math.min(60, Math.max(1, daysSince))
-    })
-    let pick = Math.random() * weights.reduce((a, b) => a + b, 0)
-    const idx = weights.findIndex((w) => (pick -= w) <= 0)
-    setOpenId(pool[Math.max(0, idx)].id)
-  }
 
   const closeForm = () => {
     setEditing(null)
@@ -140,18 +125,10 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
         <h1 className="page-title">{title}</h1>
         <div className="toolbar-actions">
           {title === 'Journal' && (
-            <button className="ghost small phone-only" onClick={() => nav.go('collections')}>
-              <Layers size={15} aria-hidden /> Collections
+            <button className="ghost small phone-only" onClick={() => nav.go('collections')} aria-label="Collections" title="Collections">
+              <Layers size={15} aria-hidden /> <span className="btn-label">Collections</span>
             </button>
           )}
-          {scoped.length > 1 && (
-            <button className="ghost small" onClick={surpriseMe} title="Pick something for me">
-              <Shuffle size={15} aria-hidden /> Surprise me
-            </button>
-          )}
-          <button className="ghost small" onClick={() => setImporting(true)}>
-            <Sparkles size={15} aria-hidden /> Import
-          </button>
           <button onClick={() => setEditing({})}>
             <Plus size={17} aria-hidden /> Log a recipe
           </button>
@@ -163,16 +140,25 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
           <input
             className="search"
             type="search"
-            placeholder="Search your recipes…"
+            placeholder="Search recipes"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
-            <option value="recent">Recently cooked</option>
-            <option value="rating">Highest rated</option>
+            <option value="recent">Recent</option>
+            <option value="rating">Top rated</option>
             <option value="most">Most cooked</option>
             <option value="name">A–Z</option>
           </select>
+          <button
+            type="button"
+            className={`ghost icon-only filters-toggle ${showFilters || nutrition || notCooked ? 'on' : ''}`}
+            aria-label="More filters"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+          </button>
         </div>
       )}
 
@@ -183,14 +169,14 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
               {c || 'All'}
             </button>
           ))}
-          <button className={`chip ${notCooked ? 'on' : ''}`} onClick={() => setNotCooked(!notCooked)}>
+          <button className={`chip not-cooked-chip ${notCooked ? 'on' : ''}`} onClick={() => setNotCooked(!notCooked)}>
             Not cooked yet
           </button>
         </div>
       )}
 
       {scoped.length > 0 && (
-        <div className="chips journal-filters nutrition-filters" role="group" aria-label="Filter by nutrition">
+        <div className={`chips journal-filters nutrition-filters ${showFilters ? 'open' : ''}`} role="group" aria-label="Filter by nutrition">
           <span className="chips-label">Nutrition</span>
           {nutritionCounts.map((f) => (
             <button
@@ -214,12 +200,9 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
           <Empty icon={<NotebookPen size={28} />} title="Nothing here yet" />
         ) : (
           <Empty icon={<NotebookPen size={28} />} title="Your journal is empty">
-            <p className="muted">Log a recipe, or snap a photo of a cookbook page to import it.</p>
+            <p className="muted">Log your first recipe to start your cookbook.</p>
             <div className="row-actions center">
               <button onClick={() => setEditing({})}>Log a recipe</button>
-              <button className="ghost" onClick={() => setImporting(true)}>
-                <Sparkles size={15} aria-hidden /> Import from photo or text
-              </button>
             </div>
           </Empty>
         )
@@ -233,16 +216,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
             </li>
           ))}
         </ul>
-      )}
-
-      {importing && (
-        <ImportRecipe
-          onClose={() => setImporting(false)}
-          onImported={(draft) => {
-            setImporting(false)
-            setEditing(draft)
-          }}
-        />
       )}
     </section>
   )
