@@ -89,9 +89,10 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, startInFo
         <RecipeForm
           initial={editing}
           onCancel={closeForm}
-          onSave={(r, logged) => {
+          onSave={(r, logged, rerated) => {
             store.upsert('recipes', r)
             if (logged) store.logCooked(r.id, logged)
+            if (rerated) store.upsert('meals', rerated)
             closeForm()
             setOpenId(r.id)
             nav.toast('Recipe saved')
