@@ -173,14 +173,9 @@ export function RecipeDetail({ recipe, onBack, onEdit }: Props) {
             </span>
             <span className="muted small">{rating != null ? ratingLabel : 'Not rated yet'}</span>
           </div>
-          {(recipe.tags.length > 0 || recipe.effort) && (
+          {recipe.effort && (
             <div className="tags">
               {recipe.effort && <span className="tag effort">{effortLabel(recipe.effort)}</span>}
-              {recipe.tags.map((t) => (
-                <span key={t} className="tag">
-                  {t}
-                </span>
-              ))}
             </div>
           )}
           {warnings.length > 0 && (

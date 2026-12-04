@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { NutritionFilter } from './lib/nutrition'
 
-export type Tab = 'today' | 'journal' | 'collections' | 'favorites' | 'settings'
+export type Tab = 'today' | 'journal' | 'favorites' | 'settings'
 
 export interface Nav {
   go: (tab: Tab) => void

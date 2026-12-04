@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, CookingPot, Heart, House, Layers, Settings, SquarePen, type LucideIcon } from 'lucide-react'
+import { BookOpen, CookingPot, Heart, House, Settings, SquarePen, type LucideIcon } from 'lucide-react'
 import { StoreContext, useAppData } from './store'
 import { NavContext, type Nav, type Tab } from './nav'
 import { SyncContext, useSync } from './sync'
@@ -7,7 +7,6 @@ import { refreshFoods } from './lib/foodsSource'
 import type { NutritionFilter } from './lib/nutrition'
 import { TodayView } from './components/TodayView'
 import { JournalView } from './components/JournalView'
-import { CollectionsView } from './components/CollectionsView'
 import { SettingsView } from './components/SettingsView'
 
 /** `phone: false` items are left out of the phone's bottom bar to keep it to four. */
@@ -17,7 +16,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'today', label: 'Home', icon: House },
   { id: 'journal', label: 'Journal', icon: BookOpen },
   { id: 'log', label: 'Log a recipe', icon: SquarePen },
-  { id: 'collections', label: 'Collections', icon: Layers, phone: false },
   { id: 'favorites', label: 'Favorites', icon: Heart },
   { id: 'settings', label: 'Settings', icon: Settings, phone: false },
 ]
@@ -132,7 +130,6 @@ export default function App() {
             {tab === 'favorites' && (
               <JournalView title="Favorites" onlyFavorites openId={recipeId} setOpenId={setRecipeId} />
             )}
-            {tab === 'collections' && <CollectionsView openId={recipeId} setOpenId={setRecipeId} />}
             {tab === 'settings' && <SettingsView />}
           </main>
         </div>

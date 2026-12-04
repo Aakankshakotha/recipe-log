@@ -1,7 +1,7 @@
 import { Check, Plus, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { MEAL_TYPES, type Effort, type MealType, type Recipe } from '../types'
-import { newId, useStore } from '../store'
+import { newId } from '../store'
 import { splitIngredientParts } from '../lib/ingredients'
 import { EFFORTS, totalMinutes } from '../lib/recipe'
 import { capitalize, todayISO } from '../lib/dates'
@@ -33,7 +33,6 @@ const toNumber = (v: string) => (v.trim() === '' ? null : Number(v))
 
 const UNITS = ['g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'clove', 'pinch', 'piece', 'slice', 'can', 'bunch', 'sprig']
 
-const STARTER_TAGS = ['weeknight', 'quick', 'comfort food', 'baking', 'vegetarian', 'party', 'kids']
 
 function guessMealType(category: string): MealType {
   const c = category.toLowerCase()
@@ -76,21 +75,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
   const [pasting, setPasting] = useState(false)
   const [pasted, setPasted] = useState('')
   const [steps, setSteps] = useState<string[]>(() => (initial?.steps?.length ? initial.steps : ['']))
-  const { data } = useStore()
-  const [tags, setTags] = useState<string[]>(initial?.tags ?? [])
-  const [tagDraft, setTagDraft] = useState('')
-  const addTags = (text: string) => {
-    const next = text
-      .split(',')
-      .map((t) => t.trim().toLowerCase())
-      .filter((t) => t && !tags.includes(t))
-    if (next.length) setTags([...tags, ...new Set(next)])
-    setTagDraft('')
-  }
-  // Tags you already use first, then a few ideas to get started
-  const tagIdeas = [...new Set([...data.recipes.flatMap((r) => r.tags), ...STARTER_TAGS])]
-    .filter((t) => !tags.includes(t))
-    .slice(0, 8)
   const [notes, setNotes] = useState(initial?.notes ?? '')
   // A new recipe can also log a first cook: when, how it went, and a note about it
   const [cooked, setCooked] = useState(true)
@@ -128,7 +112,7 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
       servings,
       ingredients: ingredientLines,
       steps: lines(steps.join('\n')),
-      tags: [...new Set([...tags, ...tagDraft.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)])],
+      tags: initial?.tags ?? [],
       notes: notes.trim(),
     }
     onSave(recipe, isNew && cooked ? { date, mealType, rating, notes: '' } : undefined)
@@ -200,41 +184,6 @@ export function RecipeForm({ initial, onSave, onCancel }: Props) {
               )}
             </div>
 
-            <div className="field">
-              <span className="f-label">Tags</span>
-              <div className="tag-input">
-                {tags.map((t) => (
-                  <span key={t} className="tag removable">
-                    {t}
-                    <button type="button" aria-label={`Remove tag ${t}`} onClick={() => setTags(tags.filter((x) => x !== t))}>
-                      <X size={11} aria-hidden />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  value={tagDraft}
-                  onChange={(e) => (e.target.value.endsWith(',') ? addTags(e.target.value) : setTagDraft(e.target.value))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && tagDraft.trim()) {
-                      e.preventDefault()
-                      addTags(tagDraft)
-                    } else if (e.key === 'Backspace' && !tagDraft && tags.length) setTags(tags.slice(0, -1))
-                  }}
-                  onBlur={() => tagDraft.trim() && addTags(tagDraft)}
-                  placeholder={tags.length ? 'Add a tag…' : 'Add a tag, e.g. weeknight'}
-                  aria-label="Tags"
-                />
-              </div>
-              {tagIdeas.length > 0 && (
-                <div className="tag-ideas">
-                  {tagIdeas.map((t) => (
-                    <button type="button" key={t} className="chip small" onClick={() => addTags(t)}>
-                      + {t}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </Section>
 
           <Section n={2} title="Time & servings">

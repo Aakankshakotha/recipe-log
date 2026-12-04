@@ -1,4 +1,4 @@
-import { Layers, NotebookPen, Plus, Search, SlidersHorizontal } from 'lucide-react'
+import { NotebookPen, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Recipe } from '../types'
 import { useStore } from '../store'
@@ -17,8 +17,6 @@ interface Props {
   setOpenId: (id: string | null) => void
   /** Show only favorites. */
   onlyFavorites?: boolean
-  /** Show only recipes with this tag (a collection). */
-  tag?: string
   startInForm?: boolean
   /** Start with this nutrition filter switched on. */
   initialNutrition?: NutritionFilter | ''
@@ -28,7 +26,7 @@ interface Props {
 type Sort = 'recent' | 'rating' | 'most' | 'name'
 
 /** A photo gallery of recipes, most recently cooked first. Also hosts the recipe page and the log form. */
-export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, startInForm, initialNutrition, onFormDone }: Props) {
+export function JournalView({ title, openId, setOpenId, onlyFavorites, startInForm, initialNutrition, onFormDone }: Props) {
   const store = useStore()
   const { data } = store
   const nav = useNav()
@@ -41,8 +39,8 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
   const [showFilters, setShowFilters] = useState(false)
 
   const scoped = useMemo(
-    () => data.recipes.filter((r) => (!onlyFavorites || r.favorite) && (!tag || r.tags.includes(tag))),
-    [data.recipes, onlyFavorites, tag],
+    () => data.recipes.filter((r) => !onlyFavorites || r.favorite),
+    [data.recipes, onlyFavorites],
   )
   const categories = useMemo(() => [...new Set(scoped.map((r) => r.category).filter(Boolean))].sort(), [scoped])
   const foodsVersion = useFoodsVersion()
@@ -71,7 +69,7 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
     return scoped
       .filter((r) => !category || r.category === category)
       .filter((r) => !nutrition || NUTRITION_FILTERS.find((f) => f.key === nutrition)!.test(analysis.get(r.id)!))
-      .filter((r) => !q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)))
+      .filter((r) => !q || r.name.toLowerCase().includes(q))
       .sort(sorters[sort])
   }, [scoped, stats, query, category, sort, nutrition, analysis])
 
@@ -122,11 +120,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
       <header className="page-head">
         <h1 className="page-title">{title}</h1>
         <div className="toolbar-actions">
-          {title === 'Journal' && (
-            <button className="ghost small phone-only" onClick={() => nav.go('collections')} aria-label="Collections" title="Collections">
-              <Layers size={15} aria-hidden /> <span className="btn-label">Collections</span>
-            </button>
-          )}
           <button onClick={() => setEditing({})}>
             <Plus size={17} aria-hidden /> Log a recipe
           </button>
@@ -191,8 +184,6 @@ export function JournalView({ title, openId, setOpenId, onlyFavorites, tag, star
           <Empty icon={<NotebookPen size={28} />} title="No favorites yet">
             <p className="muted">Tap the heart on a recipe to keep it here.</p>
           </Empty>
-        ) : tag ? (
-          <Empty icon={<NotebookPen size={28} />} title="Nothing here yet" />
         ) : (
           <Empty icon={<NotebookPen size={28} />} title="Your journal is empty">
             <p className="muted">Log your first recipe to start your cookbook.</p>
